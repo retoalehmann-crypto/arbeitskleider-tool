@@ -34,7 +34,7 @@ Im Repository liegen nur Programm und Sortiment-Stammdaten. Mitarbeiterdaten sin
 | `build.py` | Baut die HTML-Datei (`--public` ohne Mitarbeiterdaten) |
 | `release.py` | Release erstellen |
 | `lib/` | ExcelJS, SheetJS, jsPDF, jsPDF-AutoTable |
-| `icon/` | Desktop-Icon (PNG 256 px, Windows-ICO, SVG) |
+| `icon/` | Desktop-Icon (ICO, PNG 256 px, SVG) |
 
 ## Desktop-Icon
 
