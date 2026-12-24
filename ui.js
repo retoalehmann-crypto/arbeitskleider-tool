@@ -845,6 +845,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
 
 /* ---------- Start ---------- */
 (async function init() {
+  try { UPDATER.ok(); } catch (e) { } // Programme sind gestartet – vor dem Einlesen der Excel-Datei melden
   S = loadLocal();
   if (window.showOpenFilePicker) {
     const h = await idbGet('file');
@@ -852,6 +853,5 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
   }
   render();
   mindestMeldung();
-  try { UPDATER.ok(); } catch (e) { }
   updAutoStart();
 })();

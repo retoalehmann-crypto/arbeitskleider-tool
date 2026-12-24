@@ -148,11 +148,17 @@
   };
 
   if (updTrying()) {
-    let oks = false;
+    let oks = false, ftimer = 0;
     window.addEventListener('error', e => { if (!oks) failBox(e.message); }, true);
     window.addEventListener('unhandledrejection', e => { if (!oks) failBox(e.reason && (e.reason.message || e.reason)); });
-    setTimeout(() => { if (!oks) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 10000);
-    const origOk = window.UPDATER.ok; window.UPDATER.ok = () => { oks = true; origOk(); };
+    /* Erkannt wird nur, ob die Programme selbst starten – nicht, wie lange das Laden der Excel-Datei dauert. */
+    ftimer = setTimeout(() => { if (!oks) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 30000);
+    const origOk = window.UPDATER.ok;
+    window.UPDATER.ok = () => {
+      oks = true; try { clearTimeout(ftimer); } catch (e) { }
+      const b = document.getElementById('updFail'); if (b) b.remove(); // Meldung war vorschnell, App läuft
+      origOk();
+    };
   }
 })();
 </script>
@@ -498,7 +504,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
     <div class="side-foot">
       <div class="dbstate" id="dbState"></div>
       <button class="btn sm" id="btnSave" data-act="save-top" style="justify-content:center">In Excel speichern</button>
-    <div class="verline"><span>Version <b>1.0.1</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
+    <div class="verline"><span>Version <b>1.0.2</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
     </div>
   </aside>
   <main class="main" id="main">
@@ -991,7 +997,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.1', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.2', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -2246,6 +2252,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
 
 /* ---------- Start ---------- */
 (async function init() {
+  try { UPDATER.ok(); } catch (e) { } // Programme sind gestartet – vor dem Einlesen der Excel-Datei melden
   S = loadLocal();
   if (window.showOpenFilePicker) {
     const h = await idbGet('file');
@@ -2253,7 +2260,6 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
   }
   render();
   mindestMeldung();
-  try { UPDATER.ok(); } catch (e) { }
   updAutoStart();
 })();
 

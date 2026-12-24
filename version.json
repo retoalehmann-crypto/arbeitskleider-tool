@@ -1,13 +1,9 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "4b7804eba6ab34d9cefe951d5f76e718f791217807ba6812f66918372c10e2d9",
+  "sha256": "97b93a2af472c4cb0293774960a4f7650835e9283b3ccaa312cf034ebde2a4dc",
   "notizen": [
-    "Aktions-Spalte im Lager bündig – kein Zeilenversatz mehr",
-    "Lager: Grössen pro Artikel standardmässig eingeklappt, Klick auf den Artikel klappt sie aus",
-    "Lager: «Alle aufklappen» und «Alle zuklappen»",
-    "Aufgeklappte Grössen auf Tablet und Handy ohne seitliches Scrollen",
-    "Desktop-Icon (PNG, ICO, SVG) im Repository"
+    "Nach dem Update keine falsche Fehlermeldung mehr, wenn die Excel-Datei lange zum Laden braucht"
   ]
 }

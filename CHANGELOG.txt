@@ -1,3 +1,6 @@
+## 1.0.2
+Nach dem Update keine falsche Fehlermeldung mehr, wenn die Excel-Datei lange zum Laden braucht
+
 ## 1.0.1
 Aktions-Spalte im Lager bündig – kein Zeilenversatz mehr
 Lager: Grössen pro Artikel standardmässig eingeklappt, Klick auf den Artikel klappt sie aus

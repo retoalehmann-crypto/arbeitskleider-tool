@@ -141,10 +141,16 @@
   };
 
   if (updTrying()) {
-    let oks = false;
+    let oks = false, ftimer = 0;
     window.addEventListener('error', e => { if (!oks) failBox(e.message); }, true);
     window.addEventListener('unhandledrejection', e => { if (!oks) failBox(e.reason && (e.reason.message || e.reason)); });
-    setTimeout(() => { if (!oks) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 10000);
-    const origOk = window.UPDATER.ok; window.UPDATER.ok = () => { oks = true; origOk(); };
+    /* Erkannt wird nur, ob die Programme selbst starten – nicht, wie lange das Laden der Excel-Datei dauert. */
+    ftimer = setTimeout(() => { if (!oks) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 30000);
+    const origOk = window.UPDATER.ok;
+    window.UPDATER.ok = () => {
+      oks = true; try { clearTimeout(ftimer); } catch (e) { }
+      const b = document.getElementById('updFail'); if (b) b.remove(); // Meldung war vorschnell, App läuft
+      origOk();
+    };
   }
 })();
