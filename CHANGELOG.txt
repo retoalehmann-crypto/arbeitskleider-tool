@@ -1,3 +1,6 @@
+## 1.0.4
+- Artikel: Ein endgültig gelöschter Standardartikel kommt nach dem Neuladen der Excel-Datei nicht mehr automatisch zurück. Das Tool merkt sich die gelöschten Artikel in der Excel (Blatt Übersicht, «Gelöschte Standardartikel»).
+
 ## 1.0.3
 Lager: Nach +/− bleibt die Liste an der gleichen Stelle (kein Springen nach oben mehr)
 

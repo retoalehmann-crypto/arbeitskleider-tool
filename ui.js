@@ -428,6 +428,7 @@ function saveArtForm(id) {
   let a = id ? ARTIKEL(id) : null;
   if (!a) { let n = 1; while (ARTIKEL('A-' + pad(n))) n++; a = { id: 'A-' + pad(n) }; S.artikel.push(a); }
   Object.assign(a, { name, code: $('#aCode').value.trim(), kategorie: $('#aKat').value.trim(), schnitt: $('#aSchnitt').value, typ: $('#aTyp').value, groessen: $('#aGroessen').value.split(',').map(s => normSize(s.trim())).filter(Boolean).join(','), aktiv: $('#aAktiv').checked });
+  S.meta.geloescht = (S.meta.geloescht || []).filter(x => x !== a.id);
   commit(id ? 'Artikel geändert' : 'Artikel angelegt', name); closeModal(); toast('Artikel gespeichert'); render();
 }
 function moveFormHtml(preset, mode) {
@@ -502,7 +503,7 @@ async function deleteArtikel(aid) {
   else ok = await confirmDialog('Artikel löschen', `<p>„${a.name}“ wird endgültig gelöscht.</p>${extra}<p class="small muted">Diese Aktion kann nicht rückgängig gemacht werden.</p>`, 'Löschen', true);
   if (!ok) return;
   if (verweise.length) { a.aktiv = false; S.lager = S.lager.filter(l => l.aid !== aid); commit('Artikel archiviert', a.name); }
-  else { S.artikel = S.artikel.filter(x => x.id !== aid); S.lager = S.lager.filter(l => l.aid !== aid); commit('Artikel gelöscht', a.name); }
+  else { S.meta.geloescht = (S.meta.geloescht || []).concat([aid]); S.artikel = S.artikel.filter(x => x.id !== aid); S.lager = S.lager.filter(l => l.aid !== aid); commit('Artikel gelöscht', a.name); }
   usedMa.forEach(m => { addHistorie(m, aid, groessenText(m.groessen[aid].g, m.groessen[aid].l), 'gelöscht'); delete m.groessen[aid]; });
   if (UI.addArt === aid) UI.addArt = '';
   closeModal(); render(); toast(verweise.length ? 'Artikel archiviert' : 'Artikel gelöscht');

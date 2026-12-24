@@ -3,7 +3,7 @@
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.3', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.4', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -109,11 +109,11 @@ let START_DATA = window.START_DATA; // von build.py injiziert
 let dirty = false;
 let fileHandle = null;
 
-function emptyState() { return { meta: { version: DB_VERSION, created: nowIso(), org: { firma: 'Zoo Basel', bereich: 'Tierpflege', empfaenger: '', betreff: 'Bestellung Arbeitskleidung Tierpflege Nr. {nr}', mailtext: 'Guten Tag\n\nIm Anhang erhalten Sie unsere Bestellung Arbeitskleidung Nr. {nr} vom {datum}.\n\nFreundliche Grüsse\nZoo Basel – Tierpflege' } }, artikel: [], mitarbeiter: [], lager: [], ausgaben: [], bestellungen: [], positionen: [], groessenhistorie: [], protokoll: [], zaehler: { mitarbeiter: 0, bestellung: 0 } }; }
+function emptyState() { return { meta: { version: DB_VERSION, created: nowIso(), geloescht: [], org: { firma: 'Zoo Basel', bereich: 'Tierpflege', empfaenger: '', betreff: 'Bestellung Arbeitskleidung Tierpflege Nr. {nr}', mailtext: 'Guten Tag\n\nIm Anhang erhalten Sie unsere Bestellung Arbeitskleidung Nr. {nr} vom {datum}.\n\nFreundliche Grüsse\nZoo Basel – Tierpflege' } }, artikel: [], mitarbeiter: [], lager: [], ausgaben: [], bestellungen: [], positionen: [], groessenhistorie: [], protokoll: [], zaehler: { mitarbeiter: 0, bestellung: 0 } }; }
 function migrate(s) {
   const e = emptyState();
   s = Object.assign(e, s || {});
-  s.meta = Object.assign(e.meta, s.meta || {}); s.meta.org = Object.assign(e.meta.org, (s.meta || {}).org || {});
+  s.meta = Object.assign(e.meta, s.meta || {}); s.meta.org = Object.assign(e.meta.org, (s.meta || {}).org || {}); s.meta.geloescht = s.meta.geloescht || [];
   s.zaehler = Object.assign(e.zaehler, s.zaehler || {});
   ['artikel', 'mitarbeiter', 'lager', 'ausgaben', 'bestellungen', 'positionen', 'groessenhistorie', 'protokoll'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
   s.artikel.forEach(ensureMindest);
@@ -188,6 +188,7 @@ async function exportWorkbook(state) {
     ['Ausgaben', s.ausgaben.reduce((a, x) => a + x.menge, 0) + ' Stk in ' + s.ausgaben.length + ' Buchungen']
   ];
   info.forEach((r, i) => { ov.getCell(4 + i, 1).value = r[0]; ov.getCell(4 + i, 1).font = { bold: true }; ov.getCell(4 + i, 2).value = r[1]; });
+  ov.getCell(13, 1).value = 'Gelöschte Standardartikel'; ov.getCell(13, 1).font = { bold: true }; ov.getCell(13, 2).value = (s.meta.geloescht || []).join(', ');
   let yy = 14;
   ov.getCell(yy++, 1).value = 'Blätter dieser Datenbank'; ov.getCell(yy - 1, 1).font = { bold: true, size: 13, color: { argb: 'FF005C59' } };
   [['Mitarbeiter', 'Übersicht aller Mitarbeiter mit Grössen pro Artikel (zum Lesen und Drucken).'], ['Grössen', 'Detaildaten: eine Zeile pro Mitarbeiter und Artikel (wird beim Laden verwendet).'], ['Lager', 'Lagerbestand je Artikel, Grösse und Länge inkl. Bedarf und Fehlmenge. Mindestbestände stehen im Blatt Artikel.'],
@@ -282,10 +283,10 @@ async function importWorkbook(buf) {
   else s.artikel = START_DATA.artikel.map(a => ({ ...a, aktiv: true }));
   s.artikel.forEach(a => { ensureMindest(a); if (!Object.keys(a.mindest).length && legacyMind[a.id]) a.mindest = Object.assign({}, legacyMind[a.id]); });
   /* fehlende Artikel (neue Artikelcodes in alten DB-Dateien) ergänzen */
-  START_DATA.artikel.forEach(a => { if (!s.artikel.find(x => x.id === a.id)) s.artikel.push({ ...a, aktiv: true }); });
-  /* Übersicht: Org-Daten */
   const ov = wb.getWorksheet('Übersicht');
-  if (ov) { ov.eachRow(row => { const k = String(cellVal(row.getCell(1).value)), v = String(cellVal(row.getCell(2).value)); if (k === 'Empfänger E-Mail') s.meta.org.empfaenger = v; if (k === 'Betreff-Vorlage') s.meta.org.betreff = v; if (k === 'Mailtext-Vorlage') s.meta.org.mailtext = v; }); }
+  if (ov) { ov.eachRow(row => { const k = String(cellVal(row.getCell(1).value)), v = String(cellVal(row.getCell(2).value)); if (k === 'Gelöschte Standardartikel') s.meta.geloescht = v.split(',').map(x => x.trim()).filter(Boolean); else if (k === 'Empfänger E-Mail') s.meta.org.empfaenger = v; if (k === 'Betreff-Vorlage') s.meta.org.betreff = v; if (k === 'Mailtext-Vorlage') s.meta.org.mailtext = v; }); }
+  /* fehlende Artikel (neue Artikelcodes in alten DB-Dateien) ergänzen, endgültig gelöschte nicht */
+  START_DATA.artikel.forEach(a => { if (!(s.meta.geloescht || []).includes(a.id) && !s.artikel.find(x => x.id === a.id)) s.artikel.push({ ...a, aktiv: true }); });
   s.zaehler.mitarbeiter = s.mitarbeiter.reduce((a, m) => Math.max(a, parseInt(String(m.id).replace(/\D/g, ''), 10) || 0), 0);
   s.zaehler.bestellung = s.bestellungen.reduce((a, b) => Math.max(a, parseInt(String(b.nr).split('-').pop(), 10) || 0), 0);
   return migrate(s);
