@@ -4,6 +4,14 @@
    Prüfsumme und Skript-Syntax kontrollieren -> komprimiert in localStorage ablegen -> Seite neu laden.
    Beim Laden schreibt dieses Skript (läuft als erstes, noch im <head>) die neue Version, bevor
    ein anderes Skript läuft. So existieren nie zwei Programmversionen im gleichen Kontext.
+
+   Dauerhaftigkeit: Nach einem erfolgreichen Update legt ok() die laufende Version als "installierte
+   Version" (zb_akl_updinst) im Browser ab. Beim nächsten Start schreibt dieses Skript diese Version,
+   sobald sie neuer ist als die Programmdatei selbst (Version aus <meta name="zb-version">). So bleibt
+   ein Update auch nach dem Schliessen des Tools erhalten, ohne dass die Datei ersetzt werden muss.
+   Wird die Programmdatei (z. B. die Desktop-Verknüpfung) später mit einer neuen Version ersetzt,
+   gewinnt automatisch die Datei und die installierte Kopie wird entfernt.
+
    Die Daten liegen in localStorage / IndexedDB und in der Excel-Datei und bleiben erhalten.
    Schlägt der Start der neuen Version fehl, kann die vorherige Version wiederhergestellt werden. */
 (function () {
@@ -11,10 +19,15 @@
   const RAW = `https://raw.githubusercontent.com/${REPO}/${BRANCH}/`;
   const ghUrl = p => RAW + p.split('/').map(encodeURIComponent).join('/');
   const K_AUTO = 'zb_akl_autoupd', K_LAST = 'zb_akl_updlast', K_TRY = 'zb_akl_updtry', K_SHOWN = 'zb_akl_updshown',
-    K_NEXT = 'zb_akl_updnext', K_PREV = 'zb_akl_updprev';
+    K_NEXT = 'zb_akl_updnext', K_PREV = 'zb_akl_updprev', K_INST = 'zb_akl_updinst';
   const cur = () => (typeof APP_VERSION !== 'undefined' ? APP_VERSION : '0.0.0');
   const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del: k => { try { localStorage.removeItem(k); } catch (e) { } } };
   const LZ = (typeof LZString !== 'undefined') ? LZString : null;
+  /* Version der Programmdatei (aus dem <head> dieser Datei) – im Update-Skript noch vor allen anderen Skripten lesbar */
+  const FILE_VER = (() => { try { const m = document.querySelector('meta[name="zb-version"]'); return m ? String(m.content || '') : ''; } catch (e) { return ''; } })();
+  /* Wenn der vorherige Bootloader eine neue Version vorbereitet hat, hier dessen Dateiversion übernehmen (einmalig) */
+  const BOOT_FROM = window.__zbNextFrom ? String(window.__zbNextFrom) : null; window.__zbNextFrom = null;
+
   /* Alle Ereignis-Listener und Timer dieses Kontexts mitschreiben, damit die vorherige Version
      vor dem Ersetzen sauber entfernt werden kann. Chrome setzt den Skript-Kontext nach document.open
      nicht neu; deshalb liegen Liste und Patches global (lauf-übergreifend, nur einmal installiert). */
@@ -37,24 +50,62 @@
   }
   const purge = window.__zbUpdPurge;
 
-  /* Vorbereitete Version schreiben (läuft beim Laden im <head>, vor allen anderen Skripten) */
-  (function prepare() {
-    const s = ls.get(K_NEXT); if (!s || !LZ) return;
-    ls.del(K_NEXT);
-    const i = s.indexOf('|'), ver = s.slice(0, i);
-    let html = ''; try { html = LZ.decompressFromUTF16(s.slice(i + 1)) || ''; } catch (e) { }
-    if (ver && /^<!doctype html/i.test(html.trim())) {
-      purge();                 // alte App: Handler und Timer entfernen
-      window.__UPDATING = ver; window.__ZB_STARTED = 0; // nur die Instanz mit dieser Version startet (siehe Template-Guard)
-      document.open(); document.write(html); document.close();
-    }
-  })();
-
   function cmp(a, b) {
     const pa = String(a).split('-')[0].split('.').map(Number), pb = String(b).split('-')[0].split('.').map(Number);
     for (let i = 0; i < 3; i++) { const x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x - y; }
     return 0;
   }
+  function splitInst(s) { const i = String(s || '').indexOf('|'); return i < 0 ? ['', ''] : [String(s).slice(0, i), String(s).slice(i + 1)]; }
+  function writeDoc(html, ver) {
+    purge();                 // alte App: Handler und Timer entfernen
+    window.__UPDATING = ver; window.__ZB_STARTED = 0; // nur die Instanz mit dieser Version startet (siehe Template-Guard)
+    document.open(); document.write(html); document.close();
+  }
+
+  /* Beim Laden im <head>, vor allen anderen Skripten: laufende Version bestimmen */
+  (function prepare() {
+    if (!LZ) return;
+    const s = ls.get(K_NEXT);
+    if (s) {                                   // 1) frisch heruntergeladene Version (Update oder Wiederherstellung)
+      ls.del(K_NEXT);
+      const [ver, z] = splitInst(s);
+      let html = ''; try { html = LZ.decompressFromUTF16(z) || ''; } catch (e) { }
+      if (ver && /^<!doctype html/i.test(html.trim())) {
+        window.__zbNextFrom = FILE_VER || '0.0.0'; // neue Instanz weiss so, dass sie neuer ist als die Datei
+        writeDoc(html, ver);
+      }
+      return;
+    }
+    const inst = ls.get(K_INST);
+    if (!inst) return;
+    const [iver, iz] = splitInst(inst);
+    /* Datei ist gleich neu oder neuer (z. B. neu ersetzt) oder unbekannt -> installierte Kopie nicht mehr nötig */
+    if (!iver || !FILE_VER || cmp(iver, FILE_VER) <= 0) { ls.del(K_INST); return; }
+    let ihtml = ''; try { ihtml = LZ.decompressFromUTF16(iz) || ''; } catch (e) { }
+    if (!/^<!doctype html/i.test(ihtml.trim())) { ls.del(K_INST); return; }
+    writeDoc(ihtml, iver);                     // 2) zuletzt erfolgreich installierte Version starten
+  })();
+
+  function cleanHtml() {
+    const c = document.documentElement.cloneNode(true);
+    const t = c.querySelector('#toasts'); if (t) t.innerHTML = '';
+    c.querySelectorAll('.modal-bg, .toast, #updFail').forEach(el => el.remove());
+    const bt = c.querySelector('#btnSaveTop'); if (bt) bt.removeAttribute('style');
+    return '<!DOCTYPE html>\n' + c.outerHTML;
+  }
+  /* Laufende Version dauerhaft als installierte Version ablegen (nach erfolgreichem Start) */
+  /* ver: laufende Version (window.__UPDATING ist gesetzt, wenn eine vorbereitete Version gestartet wurde) */
+  function persistInstalled(ver) {
+    ver = String(ver || window.__UPDATING || (typeof APP_VERSION !== 'undefined' ? APP_VERSION : ''));
+    if (!ver || !BOOT_FROM || cmp(ver, BOOT_FROM) <= 0) return false;  // Datei ist gleich neu – nichts zu tun
+    if (!LZ) return false;
+    ls.del(K_PREV);                       // Sicherungskopie der Vorgängerversion nicht mehr nötig -> Platz freigeben
+    const z = LZ.compressToUTF16(cleanHtml());
+    const ok = ls.set(K_INST, ver + '|' + z);
+    window.__zbInstInfo = { ok, ver, chars: z.length };
+    return ok;
+  }
+
   async function txt(url) {
     const c = new AbortController(); const t = setTimeout(() => c.abort(), 25000);
     try {
@@ -101,9 +152,8 @@
     if (!/^<!doctype html/i.test(html.trim()) || html.indexOf('zb_akl_state_v1') < 0) throw new Error('Die heruntergeladene Datei ist ungültig. Update abgebrochen.');
     const se = syntaxOk(html); if (se) throw se;
     if (!LZ) throw new Error('Update-Komponente fehlt. Update abgebrochen.');
-    const aktuell = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
     ls.del(K_PREV);
-    if (!ls.set(K_PREV, cur() + '|' + LZ.compressToUTF16(aktuell))) { ls.del(K_PREV); throw new Error('Zu wenig Speicher im Browser, um das Update vorzubereiten.'); }
+    if (!ls.set(K_PREV, cur() + '|' + LZ.compressToUTF16(cleanHtml()))) { ls.del(K_PREV); throw new Error('Zu wenig Speicher im Browser, um das Update vorzubereiten.'); }
     if (!ls.set(K_NEXT, String(j.version) + '|' + LZ.compressToUTF16(html))) { ls.del(K_NEXT); throw new Error('Zu wenig Speicher im Browser, um das Update vorzubereiten.'); }
     ls.set(K_TRY, String(j.version));
     setTimeout(() => location.reload(), 60);
@@ -129,14 +179,23 @@
     d.append(t, b, x); (document.body || document.documentElement).appendChild(d);
   }
   function updTrying() { try { return localStorage.getItem(K_TRY); } catch (e) { return null; } }
+  /* Version der Programmdatei, die gerade geladen wurde (nach document.write = laufende Version) */
+  function bootFileVer() { return BOOT_FROM || FILE_VER || cur(); }
 
   window.UPDATER = {
     check, install, restorePrev, cmp, ver: cur, repo: REPO,
     autoEnabled() { try { return localStorage.getItem(K_AUTO) !== '0'; } catch (e) { return true; } },
     setAuto(on) { try { localStorage.setItem(K_AUTO, on ? '1' : '0'); } catch (e) { } },
     lastCheck() { try { return Number(localStorage.getItem(K_LAST) || 0); } catch (e) { return 0; } },
+    fileVer: bootFileVer,
+    /* laufende Version ist neuer als die Programmdatei -> die Datei auf dem PC lohnt sich zu aktualisieren */
+    fileOutdated() { const f = bootFileVer(); return !!f && cmp(cur(), f) > 0; },
+    currentHtml: cleanHtml,
+    installedVer() { try { return splitInst(ls.get(K_INST))[0]; } catch (e) { return ''; } },
     /* von der App nach erfolgreichem Start aufgerufen */
-    ok() { if (updTrying()) { try { localStorage.removeItem(K_TRY); } catch (e) { } } },
+    /* verzögert ausführen: init() läuft noch innerhalb der IIFE, in der APP_VERSION nur lokal bekannt ist;
+       so wird der Start nicht durch die Komprimierung gebremst und das fertig aufgebaute Dokument gesichert */
+    ok() { const ver = window.__UPDATING || ''; if (updTrying()) { try { localStorage.removeItem(K_TRY); } catch (e) { } } setTimeout(() => { try { persistInstalled(ver); } catch (e) { window.__zbInstErr = String(e && (e.stack || e.message || e)); } }, 150); },
     trying: updTrying
   };
 

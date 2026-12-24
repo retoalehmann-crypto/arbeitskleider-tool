@@ -1,3 +1,11 @@
+## 1.0.10
+- Updates bleiben nach dem Schliessen und erneuten Starten des Tools erhalten (neue Version wird dauerhaft im Browser gespeichert und automatisch gestartet).
+- Programm-Update: Anzeige der Version der Programmdatei auf dem PC; Knopf «Programmdatei auf dem PC aktualisieren», falls die Datei älter ist als die laufende Version.
+- Bestellungen: Knöpfe «Bestellung» (Lieferant) und «Ausgabe» (Mitarbeiter) mit eigenen Symbolen; nur wenn die Bestellung entsprechende Positionen enthält.
+- Daten & Excel: Speicherort der Arbeitskleider-Datenbank wird angezeigt (Dateiname, Ordner, Grösse, Änderungsdatum); Ordner einmal eintragen, wird in der Excel gespeichert.
+- Mitarbeiterprofil: Kleidergrössen zeigt nur noch Artikel mit hinterlegter Grösse; Umschalter «Alle Artikel anzeigen».
+- Seitenleiste: überflüssiger Speichern-Knopf unten links entfernt; Status der Excel-Datei ist anklickbar.
+
 ## 1.0.9
 - Neu: Menü «Statistik» mit Zeitraum-Filter (Jahr oder alle Jahre).
 - Meist benutzte Artikel (Top 10 nach Ausgaben), Top 10 bestellte Artikel, Durchschnittsgrösse und häufigste Grösse der 10 beliebtesten Artikel inkl. Grössenverteilung (umschaltbar nach Ausgaben, Bestellungen oder Mitarbeiterprofilen).

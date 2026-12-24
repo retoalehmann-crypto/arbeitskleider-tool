@@ -3,7 +3,7 @@
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.9', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.10', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -119,6 +119,7 @@ let S = null;
 let START_DATA = window.START_DATA; // von build.py injiziert
 let dirty = false;
 let fileHandle = null;
+let fileMeta = null; // { name, size, lastModified, since } der verbundenen Excel-Datei
 
 function emptyState() { return { meta: { version: DB_VERSION, created: nowIso(), geloescht: [], org: { firma: 'Zoo Basel', bereich: 'Tierpflege', empfaenger: '', betreff: 'Bestellung Arbeitskleidung Tierpflege Nr. {nr}', mailtext: 'Guten Tag\n\nIm Anhang erhalten Sie unsere Bestellung Arbeitskleidung Nr. {nr} vom {datum}.\n\nFreundliche Grüsse\nZoo Basel – Tierpflege' } }, artikel: [], mitarbeiter: [], lager: [], ausgaben: [], bestellungen: [], positionen: [], groessenhistorie: [], protokoll: [], zaehler: { mitarbeiter: 0, bestellung: 0 } }; }
 function migrate(s) {
@@ -502,7 +503,7 @@ async function importWorkbook(buf) {
   s.artikel.forEach(a => { ensureMindest(a); if (!Object.keys(a.mindest).length && legacyMind[a.id]) a.mindest = Object.assign({}, legacyMind[a.id]); });
   /* fehlende Artikel (neue Artikelcodes in alten DB-Dateien) ergänzen */
   const ov = wb.getWorksheet('Übersicht');
-  if (ov) { ov.eachRow(row => { const k = String(cellVal(row.getCell(1).value)), v = String(cellVal(row.getCell(2).value)); if (k === 'Gelöschte Standardartikel') s.meta.geloescht = v.split(',').map(x => x.trim()).filter(Boolean); else if (k === 'Empfänger E-Mail') s.meta.org.empfaenger = v; if (k === 'Betreff-Vorlage') s.meta.org.betreff = v; if (k === 'Mailtext-Vorlage') s.meta.org.mailtext = v; }); }
+  if (ov) { ov.eachRow(row => { const k = String(cellVal(row.getCell(1).value)), v = String(cellVal(row.getCell(2).value)); if (k === 'Gelöschte Standardartikel') s.meta.geloescht = v.split(',').map(x => x.trim()).filter(Boolean); else if (k === 'Empfänger E-Mail') s.meta.org.empfaenger = v; if (k === 'Betreff-Vorlage') s.meta.org.betreff = v; if (k === 'Mailtext-Vorlage') s.meta.org.mailtext = v; if (k === 'Speicherort (Ordner)') s.meta.org.speicherort = v; }); }
   /* fehlende Artikel (neue Artikelcodes in alten DB-Dateien) ergänzen, endgültig gelöschte nicht */
   START_DATA.artikel.forEach(a => { const x = s.artikel.find(y => y.id === a.id); if (!x) { if (!(s.meta.geloescht || []).includes(a.id)) s.artikel.push({ ...a, aktiv: true }); } else if (x.typ === 'hose' && a.typ && a.typ !== 'hose') x.typ = a.typ; });
   s.zaehler.mitarbeiter = s.mitarbeiter.reduce((a, m) => Math.max(a, parseInt(String(m.id).replace(/\D/g, ''), 10) || 0), 0);
@@ -515,8 +516,12 @@ async function exportWorkbookWithOrg(s) {
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
   const ov = wb.getWorksheet('Übersicht'); let y = ov.rowCount + 2;
   ov.getCell(y, 1).value = 'E-Mail-Vorlage für Bestellungen'; ov.getCell(y, 1).font = { bold: true, size: 13, color: { argb: 'FF005C59' } }; y++;
-  [['Empfänger E-Mail', s.meta.org.empfaenger || ''], ['Betreff-Vorlage', s.meta.org.betreff || ''], ['Mailtext-Vorlage', s.meta.org.mailtext || '']].forEach(r => { ov.getCell(y, 1).value = r[0]; ov.getCell(y, 1).font = { bold: true }; ov.getCell(y, 2).value = r[1]; ov.getCell(y, 2).alignment = { wrapText: true, vertical: 'top' }; if (r[0].startsWith('Mailtext')) { ov.getRow(y).height = 80; } y++; });
+  [['Speicherort (Ordner)', s.meta.org.speicherort || ''], ['Empfänger E-Mail', s.meta.org.empfaenger || ''], ['Betreff-Vorlage', s.meta.org.betreff || ''], ['Mailtext-Vorlage', s.meta.org.mailtext || '']].forEach(r => { ov.getCell(y, 1).value = r[0]; ov.getCell(y, 1).font = { bold: true }; ov.getCell(y, 2).value = r[1]; ov.getCell(y, 2).alignment = { wrapText: true, vertical: 'top' }; if (r[0].startsWith('Mailtext')) { ov.getRow(y).height = 80; } y++; });
   return wb.xlsx.writeBuffer();
+}
+async function trackFile(f) {
+  try { if (!f) { if (!fileHandle) return; f = await fileHandle.getFile(); } fileMeta = { name: f.name, size: f.size, lastModified: f.lastModified, since: new Date() }; }
+  catch (e) { if (fileHandle) fileMeta = Object.assign(fileMeta || {}, { name: fileHandle.name, since: new Date() }); }
 }
 
 /* Datei-Zugriff */
@@ -540,7 +545,7 @@ async function writeToHandle(buf) {
   let perm = await fileHandle.queryPermission({ mode: 'readwrite' });
   if (perm !== 'granted') perm = await fileHandle.requestPermission({ mode: 'readwrite' });
   if (perm !== 'granted') throw new Error('Kein Schreibzugriff auf die Datei. Bitte erneut „Datenbank öffnen“ wählen.');
-  const w = await fileHandle.createWritable(); await w.write(buf); await w.close(); return true;
+  const w = await fileHandle.createWritable(); await w.write(buf); await w.close(); await trackFile(); return true;
 }
 async function saveDatabase() {
   const buf = await exportWorkbookWithOrg(S);

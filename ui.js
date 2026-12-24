@@ -18,6 +18,7 @@ const ICON = {
   pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h1.5a1.5 1.5 0 0 0 0-3H9v6"/>',
   mail: '<path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>',
   user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  'user-check': '<path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><polyline points="17 11 19 13 23 9"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
   down: '<polyline points="6 9 12 15 18 9"/>', up: '<polyline points="18 15 12 9 6 15"/>',
   truck: '<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',
@@ -37,7 +38,7 @@ const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail
 const STATUS_BADGE = { offen: 'warn', erledigt: 'ok', bestellt: 'petrol', 'teilweise geliefert': 'warn', geliefert: 'ok', storniert: 'grey' };
 
 let route = { view: 'dashboard', param: null };
-const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true, statJahr: '', statBasis: 'auto' };
+const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', maAlle: false, lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true, statJahr: '', statBasis: 'auto' };
 
 /* ---------- Grundgerüst ---------- */
 function toast(msg, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3600); }
@@ -61,9 +62,16 @@ function confirmDialog(title, html, okLabel = 'Bestätigen', danger = false) {
 async function confirm2(t1, h1, ok1, t2, h2, ok2) { if (!await confirmDialog(t1, h1, ok1, true)) return false; return await confirmDialog(t2, h2, ok2, true); }
 function updateSaveState() {
   const t = $('#saveState'); if (t) t.innerHTML = dirty ? `<span class="dot warn"></span> Änderungen nicht in Excel gespeichert` : `<span class="dot ok"></span> ${fileHandle ? 'Mit Excel-Datei verbunden' : 'Im Browser gesichert'}`;
-  const sb = $('#dbState'); if (sb) sb.innerHTML = `<span class="dot ${fileHandle ? (dirty ? 'warn' : 'ok') : 'bad'}"></span><span class="name">${esc(fileHandle ? fileHandle.name : 'Keine Excel-Datei')}</span>`;
-  const sbBtn = $('#btnSave'); if (sbBtn) sbBtn.disabled = !S;
+  const sb = $('#dbState');
+  if (sb) {
+    sb.innerHTML = `<span class="dot ${fileHandle ? (dirty ? 'warn' : 'ok') : 'bad'}"></span><span class="name">${esc(fileHandle ? fileHandle.name : 'Keine Excel-Datei')}</span>`;
+    sb.title = fileHandle ? 'Speicherort: ' + speicherortText() + ' – klicken für Details' : 'Noch keine Excel-Datei verbunden – klicken für Details';
+    if (S) { sb.setAttribute('data-act', 'nav'); sb.setAttribute('data-v', 'daten'); } else { sb.removeAttribute('data-act'); sb.removeAttribute('data-v'); }
+  }
 }
+function speicherortText() { const o = S && S.meta && S.meta.org && S.meta.org.speicherort; return (o || '').trim() || '(Ordner nicht eingetragen)'; }
+function kbText(n) { return n < 1024 ? n + ' Byte' : (n < 1024 * 1024 ? Math.round(n / 1024) + ' KB' : (Math.round(n / 1024 / 102.4) / 10).toString().replace('.', ',') + ' MB'); }
+function dtText(ms) { const d = new Date(ms); return d.toLocaleDateString('de-CH') + ', ' + d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }); }
 function onStateLoaded(source) { closeModal(); route = { view: route.view || 'dashboard', param: route.param }; render(); if (source) toast(source); mindestMeldung(); }
 function mindestMeldung() { if (!S) return; const ms = mindestStatus(); if (!ms.length) return; const f = ms.filter(x => x.fehlt > 0).length; setTimeout(() => toast(`${ms.length} ${ms.length === 1 ? 'Grösse ist' : 'Grössen sind'} unter dem Mindestbestand${f ? ' – ' + f + ' mit „Fehlende nachbestellen“ bestellen' : ''}`, 'err'), 450); }
 function go(view, param) { route = { view, param: param || null }; location.hash = '#/' + view + (param ? '/' + encodeURIComponent(param) : ''); render(); }
@@ -232,9 +240,12 @@ function viewMitarbeiter() {
 }
 function viewMaDetail(id) {
   const m = MA(id); if (!m) return `<div class="empty">Mitarbeiter nicht gefunden.</div>`;
-  const bd = bedarfMap();
-  const arts = S.artikel.slice().sort((a, b) => a.id.localeCompare(b.id)).filter(a => a.aktiv !== false || m.groessen[a.id]);
-  const rows = arts.map(a => { const v = m.groessen[a.id]; const best = v ? lagerBestand(a.id, v.g, v.l) : 0; return `<tr class="${v ? '' : 'muted'}"><td class="muted small">${esc(a.kategorie || '')}</td><td>${esc(a.name)}</td><td class="muted small">${esc(a.code || '')}</td><td>${v && v.g ? `<span class="chip">${esc(v.g)}</span>` : '<span class="chip empty">—</span>'}</td><td>${v && v.l ? esc(v.l) : ''}</td><td class="small">${v && v.v ? esc(v.v) : ''}</td><td class="num small ${v && v.g && best === 0 ? 'low' : ''}">${v && v.g ? best : ''}</td></tr>`; }).join('');
+  const alle = S.artikel.slice().sort((a, b) => a.id.localeCompare(b.id)).filter(a => a.aktiv !== false || m.groessen[a.id]);
+  const hat = a => !!(m.groessen[a.id] && m.groessen[a.id].g);
+  const nMit = alle.filter(hat).length;
+  const arts = UI.maAlle ? alle : alle.filter(hat);
+  const rows = arts.map(a => { const v = m.groessen[a.id] || {}; const best = v.g ? lagerBestand(a.id, v.g, v.l) : 0; return `<tr class="${v.g ? '' : 'muted'}"><td class="muted small">${esc(a.kategorie || '')}</td><td>${esc(a.name)}${a.aktiv === false ? ' <span class="badge grey">inaktiv</span>' : ''}</td><td class="muted small">${esc(a.code || '')}</td><td>${v.g ? `<span class="chip">${esc(v.g)}</span>` : '<span class="chip empty">—</span>'}</td><td>${v.l ? esc(v.l) : ''}</td><td class="small">${v.v ? esc(v.v) : ''}</td><td class="num small ${v.g && best === 0 ? 'low' : ''}">${v.g ? best : ''}</td></tr>`; }).join('');
+  const groessenLeer = `<tr><td colspan="7" class="empty">${nMit ? '' : 'Noch keine Kleidergrössen hinterlegt. '}Mit „Bearbeiten“ können Sie die Grössen erfassen.</td></tr>`;
   const aus = S.ausgaben.filter(a => a.mid === id).sort((a, b) => b.datum.localeCompare(a.datum));
   const his = S.groessenhistorie.filter(h => h.mid === id);
   const pos = S.positionen.filter(p => p.mid === id).sort((a, b) => (b.datum || '').localeCompare(a.datum || ''));
@@ -244,8 +255,8 @@ function viewMaDetail(id) {
    <div class="card"><div class="profile-h"><div class="avatar">${esc(init.toUpperCase())}</div><div><h2>${esc(maName(m))}</h2><div class="meta"><span>${m.id}</span>·<span>${esc(m.funktion || 'Tierpflege')}</span>·<span class="badge ${m.status === 'aktiv' ? 'ok' : 'grey'}">${m.status}</span>${m.eintritt ? `<span>Eintritt ${fmtDate(m.eintritt)}</span>` : ''}${m.austritt ? `<span>Austritt ${fmtDate(m.austritt)}</span>` : ''}</div></div><div class="spacer"></div>
    <div class="btns">${m.status === 'aktiv' ? `<button class="btn primary" data-act="ma-order" data-id="${m.id}">${ic('cart')} Bestellung erfassen</button>` : ''}<button class="btn" data-act="ma-edit" data-id="${m.id}">${ic('edit')} Bearbeiten</button>${m.status === 'aktiv' ? `<button class="btn danger" data-act="ma-deactivate" data-id="${m.id}">Als inaktiv setzen</button>` : `<button class="btn" data-act="ma-activate" data-id="${m.id}">${ic('check')} Reaktivieren</button>`}</div></div>
    ${m.bemerkung ? `<div class="card-b" style="padding-top:0"><div class="note">${ic('alert', 'width="14" style="vertical-align:-2px"')} ${esc(m.bemerkung)}</div></div>` : ''}</div>
-   <div class="card mt2"><div class="card-h"><h2>Kleidergrössen</h2><div class="spacer"></div><span class="small muted">Spalte „Lager“ = aktueller Bestand in dieser Grösse</span></div>
-   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kategorie</th><th>Artikel</th><th>Code</th><th>Grösse</th><th>Länge</th><th>Vermerk</th><th class="num">Lager</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+   <div class="card mt2"><div class="card-h"><h2>Kleidergrössen</h2><div class="spacer"></div><span class="small muted">${nMit} von ${alle.length} Artikeln hinterlegt · Spalte „Lager“ = aktueller Bestand</span><button class="btn sm ghost" data-act="ma-alle-toggle">${UI.maAlle ? 'Nur hinterlegte anzeigen' : 'Alle Artikel anzeigen'}</button></div>
+   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kategorie</th><th>Artikel</th><th>Code</th><th>Grösse</th><th>Länge</th><th>Vermerk</th><th class="num">Lager</th></tr></thead><tbody>${rows || groessenLeer}</tbody></table></div></div>
    <div class="grid cols2 mt2">
     <div class="card"><div class="card-h"><h2>Bestellverlauf</h2></div><div class="tbl-wrap">${aus.length ? `<table class="tbl"><thead><tr><th>Datum</th><th>Artikel</th><th>Grösse</th><th class="num">Menge</th><th>Quelle</th></tr></thead><tbody>${aus.slice(0, 100).map(a => `<tr><td>${fmtDate(a.datum)}</td><td>${esc((ARTIKEL(a.aid) || {}).name || a.aid)}</td><td>${esc(groessenText(a.g, a.l))}</td><td class="num">${a.menge}</td><td class="small">${a.nr ? `<a data-act="best-open" data-id="${a.nr}">${a.nr}</a>` : 'Direkt'}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Noch keine Ausgaben erfasst.</div>'}</div>
      <div class="card-h" style="border-top:1px solid var(--line-soft)"><h2>Bestellpositionen</h2></div><div class="tbl-wrap">${pos.length ? `<table class="tbl"><thead><tr><th>Nr.</th><th>Artikel</th><th>Grösse</th><th class="num">Menge</th><th>Status</th></tr></thead><tbody>${pos.map(p => { const b = S.bestellungen.find(x => x.nr === p.nr) || {}; return `<tr><td><a data-act="best-open" data-id="${p.nr}">${p.nr}</a></td><td>${esc((ARTIKEL(p.aid) || {}).name || p.aid)}</td><td>${esc(groessenText(p.g, p.l))}</td><td class="num">${p.menge}</td><td><span class="badge ${STATUS_BADGE[b.status] || ''}">${esc(b.status || '')}</span></td></tr>`; }).join('')}</tbody></table>` : '<div class="empty">Keine Bestellungen.</div>'}</div></div>
@@ -668,12 +679,12 @@ function showBestResult(nr) {
   if (ps.length && ps.every(p => p.mid === LAGER_MID)) {
     openModal({ title: 'Lagerbestellung ' + nr + ' erfasst', body: `<div class="info"><b>${toBest} Stk</b> für ${ps.length} ${ps.length === 1 ? 'Artikel' : 'Artikel'} zur Auffüllung des Mindestbestands</div>
    <p class="mt1">So gehen Sie weiter vor:</p><ol><li><b>Bestellung an Lieferanten (PDF)</b> – drucken oder als .eml-Mail mit Anhang öffnen.</li><li>Sobald der Lieferant bestätigt: in der Bestellung „Als bestellt markieren“.</li><li>Nach der Lieferung: „Lieferung erfassen“ – die Ware kommt ins Lager.</li></ol><p class="small muted">Solange die Bestellung offen ist, wird sie bei „Fehlende nachbestellen“ berücksichtigt (keine Doppelbestellung).</p>`,
-      footer: `<button class="btn" data-act="pdf-best" data-id="${nr}">${ic('pdf')} Bestellung PDF</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button><button class="btn primary" data-act="best-open" data-id="${nr}">Zur Bestellung</button>` });
+      footer: `<button class="btn" data-act="pdf-best" data-id="${nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')} Bestellung PDF</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button><button class="btn primary" data-act="best-open" data-id="${nr}">Zur Bestellung</button>` });
     return;
   }
   openModal({ title: 'Bestellung ' + nr + ' erfasst', body: `<div class="info">${aus} Stk aus dem Lager ausgegeben · ${toBest} Stk ${toBest ? 'zu bestellen' : '– keine Nachbestellung nötig'}</div>
    <p class="mt1">So gehen Sie weiter vor:</p><ul><li><b>Bestellung an Lieferanten (PDF)</b> – drucken oder als .eml-Mail mit Anhang öffnen.</li><li><b>Ausgabeliste (PDF)</b> – eine Seite pro Mitarbeiter mit Unterschriftsfeld.</li></ul><p class="small muted">In Outlook öffnet sich die .eml-Datei als Mail-Entwurf mit PDF-Anhang. Empfänger und Textvorlage ändern Sie unter „Daten & Excel“.</p>`,
-    footer: `<button class="btn" data-act="pdf-best" data-id="${nr}">${ic('pdf')} Bestellung PDF</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button><button class="btn" data-act="pdf-aus" data-id="${nr}">${ic('pdf')} Ausgabeliste</button><button class="btn" data-act="eml-aus" data-id="${nr}">${ic('mail')} Mail Ausgabe</button><button class="btn primary" data-act="best-open" data-id="${nr}">Zur Bestellung</button>` });
+    footer: `${toBest ? `<button class="btn" data-act="pdf-best" data-id="${nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')} Bestellung PDF</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button>` : ''}${aus ? `<button class="btn" data-act="pdf-aus" data-id="${nr}" title="Ausgabeliste für die Mitarbeiter (PDF)">${ic('user-check')} Ausgabeliste PDF</button><button class="btn" data-act="eml-aus" data-id="${nr}">${ic('mail')} Mail Ausgabe</button>` : ''}<button class="btn primary" data-act="best-open" data-id="${nr}">Zur Bestellung</button>` });
 }
 
 /* ---------- Bestellungen ---------- */
@@ -683,7 +694,7 @@ function viewBestellungen() {
   const sts = ['alle', 'offen', 'bestellt', 'teilweise geliefert', 'geliefert', 'erledigt'];
   return `<div class="page"><div class="toolbar"><div class="seg" data-act="best-q">${sts.map(s => `<button data-s="${s}" class="${UI.bestQ === s ? 'on' : ''}">${s === 'alle' ? 'Alle' : s.charAt(0).toUpperCase() + s.slice(1)}</button>`).join('')}</div><div class="spacer"></div><button class="btn primary" data-act="nav" data-v="bestellen">${ic('plus')} Neue Bestellung</button></div>
   <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nr.</th><th>Datum</th><th>Status</th><th class="num">Pos.</th><th class="num">Menge</th><th class="num">Aus Lager</th><th class="num">Offen zu liefern</th><th>Notiz</th><th></th></tr></thead><tbody>
-   ${list.map(b => { const ps = S.positionen.filter(p => p.nr === b.nr); const s = f => ps.reduce((a, p) => a + p[f], 0); return `<tr class="clickable" data-act="best-open" data-id="${b.nr}"><td class="bold">${b.nr}</td><td>${fmtDate(b.datum)}</td><td><span class="badge ${STATUS_BADGE[b.status]}">${b.status}</span>${ps.length && ps.every(p => p.mid === LAGER_MID) ? ' <span class="badge petrol">Lager</span>' : ''}</td><td class="num">${ps.length}</td><td class="num">${s('menge')}</td><td class="num">${s('ausLager')}</td><td class="num ${s('bestellt') - s('geliefert') ? 'low' : 'muted'}">${s('bestellt') - s('geliefert') || '–'}</td><td class="small">${esc(b.notiz || '')}</td><td class="actions"><button class="btn sm" data-act="pdf-best" data-id="${b.nr}" title="Bestellung PDF">${ic('pdf')}</button><button class="btn sm" data-act="pdf-aus" data-id="${b.nr}" title="Ausgabeliste PDF">${ic('user')}</button></td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">Keine Bestellungen.</td></tr>'}</tbody></table></div></div></div>`;
+   ${list.map(b => { const ps = S.positionen.filter(p => p.nr === b.nr); const s = f => ps.reduce((a, p) => a + p[f], 0); const ausL = s('ausLager'), zuB = s('bestellt'); return `<tr class="clickable" data-act="best-open" data-id="${b.nr}"><td class="bold nw">${b.nr}</td><td>${fmtDate(b.datum)}</td><td><span class="badge ${STATUS_BADGE[b.status]}">${b.status}</span>${ps.length && ps.every(p => p.mid === LAGER_MID) ? ' <span class="badge petrol">Lager</span>' : ''}</td><td class="num">${ps.length}</td><td class="num">${s('menge')}</td><td class="num">${ausL}</td><td class="num ${zuB - s('geliefert') ? 'low' : 'muted'}">${zuB - s('geliefert') || '–'}</td><td class="small">${esc(b.notiz || '')}</td><td class="actions">${zuB ? `<button class="btn sm" data-act="pdf-best" data-id="${b.nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')}<span class="lbl"> Bestellung</span></button>` : ''}${ausL ? `<button class="btn sm" data-act="pdf-aus" data-id="${b.nr}" title="Ausgabeliste für die Mitarbeiter (PDF)">${ic('user-check')}<span class="lbl"> Ausgabe</span></button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">Keine Bestellungen.</td></tr>'}</tbody></table></div></div></div>`;
 }
 function openBest(nr) {
   const b = S.bestellungen.find(x => x.nr === nr); if (!b) return;
@@ -692,7 +703,7 @@ function openBest(nr) {
   const rows = ps.map(p => { const a = ARTIKEL(p.aid) || {}; const lagerP = p.mid === LAGER_MID; return `<tr><td class="bold">${lagerP ? '<span class="badge petrol">Lagerbestand</span>' : esc(p.name)}<div class="small muted">${lagerP ? '' : p.mid}</div></td><td>${esc(a.name || p.aid)}<div class="small muted">${esc(a.code || '')}</div></td><td><span class="chip">${esc(groessenText(p.g, p.l))}</span></td><td class="num">${p.menge}</td><td class="num">${p.ausLager}</td><td class="num">${p.bestellt}</td><td class="num">${p.geliefert}</td><td class="small">${p.vermerk ? esc(p.vermerk) : ''}</td></tr>`; }).join('');
   const canStorno = b.status === 'offen' && ps.every(p => p.ausLager === 0);
   const footer = `${canStorno ? `<button class="btn danger" data-act="best-storno" data-id="${nr}">Stornieren</button><div class="spacer"></div>` : '<div class="spacer"></div>'}
-${ps.some(p => p.ausLager > 0) ? `<button class="btn" data-act="pdf-aus" data-id="${nr}">${ic('pdf')} Ausgabeliste</button><button class="btn" data-act="eml-aus" data-id="${nr}">${ic('mail')} Mail Ausgabe</button>` : ''}<button class="btn" data-act="pdf-best" data-id="${nr}">${ic('pdf')} Bestellung</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button>${b.status === 'offen' ? `<button class="btn" data-act="best-set" data-id="${nr}" data-s="bestellt">Als bestellt markieren</button>` : ''}${open > 0 && ['bestellt', 'teilweise geliefert'].includes(b.status) ? `<button class="btn primary" data-act="best-deliver" data-id="${nr}">${ic('truck')} Lieferung erfassen</button>` : ''}`;
+${ps.some(p => p.ausLager > 0) ? `<button class="btn" data-act="pdf-aus" data-id="${nr}" title="Ausgabeliste für die Mitarbeiter (PDF)">${ic('user-check')} Ausgabeliste</button><button class="btn" data-act="eml-aus" data-id="${nr}">${ic('mail')} Mail Ausgabe</button>` : ''}${ps.some(p => p.bestellt > 0) ? `<button class="btn" data-act="pdf-best" data-id="${nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')} Bestellung</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button>` : ''}${b.status === 'offen' ? `<button class="btn" data-act="best-set" data-id="${nr}" data-s="bestellt">Als bestellt markieren</button>` : ''}${open > 0 && ['bestellt', 'teilweise geliefert'].includes(b.status) ? `<button class="btn primary" data-act="best-deliver" data-id="${nr}">${ic('truck')} Lieferung erfassen</button>` : ''}`;
   openModal({ title: 'Bestellung ' + nr, size: 'xl', body: `<div class="row mb1"><span class="badge ${STATUS_BADGE[b.status]}">${b.status}</span>${ps.length && ps.every(p => p.mid === LAGER_MID) ? '<span class="badge petrol">Lagerbestellung</span>' : ''}<span>Datum ${fmtDate(b.datum)}</span><span class="muted">${ps.length} Positionen</span>${open ? `<span class="low">${open} Stk noch zu liefern</span>` : ''}${b.notiz ? `<span class="muted">· ${esc(b.notiz)}</span>` : ''}</div>
    <div style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th>Mitarbeiter</th><th>Artikel</th><th>Grösse</th><th class="num">Menge</th><th class="num">Aus Lager</th><th class="num">Bestellt</th><th class="num">Geliefert</th><th>Vermerk</th></tr></thead><tbody>${rows}</tbody></table></div>`, footer });
 }
@@ -723,10 +734,22 @@ function saveDeliver(nr) {
 /* ---------- Daten & Excel ---------- */
 function viewDaten() {
   const o = S.meta.org;
+  const ort = (o.speicherort || '').trim();
+  const fm = fileMeta;
+  const dateiInfo = fileHandle ? `<table class="tbl tbl-sm kv mt1"><tbody>
+     <tr><td class="muted">Datei</td><td class="bold">${esc(fileHandle.name)}</td></tr>
+     <tr><td class="muted">Speicherort</td><td>${ort ? `<b>${esc(ort)}</b>` : '<span class="muted">noch nicht eingetragen</span>'}</td></tr>
+     ${fm && fm.size != null ? `<tr><td class="muted">Grösse</td><td>${kbText(fm.size)}</td></tr>` : ''}
+     ${fm && fm.lastModified ? `<tr><td class="muted">Datei zuletzt geändert</td><td>${dtText(fm.lastModified)}</td></tr>` : ''}
+     ${fm && fm.since ? `<tr><td class="muted">Verbunden seit</td><td>${dtText(fm.since)}</td></tr>` : ''}
+    </tbody></table>` : '';
   return `<div class="page"><div class="grid cols2">
   <div class="card"><div class="card-h"><h2>${ic('db', 'width="17"')} Excel-Datenbank</h2></div><div class="card-b">
    <p class="mt0">Alle Daten dieses Tools liegen in <b>einer Excel-Datei</b>. Beim Öffnen wird sie automatisch neu eingelesen (wenn der Browser-Zugriff bestätigt ist), beim Speichern wird sie vollständig neu geschrieben.</p>
-   <div class="info mb1">${fileHandle ? `Verbunden mit: <b>${esc(fileHandle.name)}</b>` : window.showOpenFilePicker ? 'Noch keine Datei verbunden. Bitte eine Datenbank öffnen oder speichern.' : 'Ihr Browser unterstützt kein direktes Speichern in eine Datei. Verwenden Sie „Excel herunterladen“ und legen Sie die Datei dann wieder über „Excel öffnen“ ab.'}</div>
+   <div class="info">${fileHandle ? `Verbunden mit: <b>${esc(fileHandle.name)}</b>${ort ? ' · Speicherort: <b>' + esc(ort) + '</b>' : ''}` : window.showOpenFilePicker ? 'Noch keine Datei verbunden. Bitte eine Datenbank öffnen oder speichern.' : 'Ihr Browser unterstützt kein direktes Speichern in eine Datei. Verwenden Sie „Excel herunterladen“ und legen Sie die Datei dann wieder über „Excel öffnen“ ab.'}</div>
+   ${dateiInfo}
+   <div class="field mt1"><label for="fOrt">Speicherort der Arbeitskleider-Datenbank (Ordner)</label><div class="row"><input type="text" id="fOrt" value="${esc(ort)}" placeholder="z. B. C:\\Users\\Name\\OneDrive\\Arbeitskleider" style="flex:1;min-width:220px"><button class="btn" data-act="db-ort-save">${ic('save')} Speichern</button></div><span class="hint">Wird in der Excel-Datei (Blatt Übersicht) abgelegt. Chrome zeigt aus Datenschutzgründen keinen vollständigen Ordnerpfad an – tragen Sie ihn deshalb einmal ein.</span></div>
+   <div class="divider"></div>
    <div class="row"><button class="btn primary" data-act="db-open">${ic('open')} Datenbank öffnen (.xlsx)</button><button class="btn" data-act="db-reload">Neu einlesen</button><button class="btn" data-act="db-save">${ic('save')} Speichern <span class="kbd">Strg+S</span></button></div>
    <div class="row mt1"><button class="btn" data-act="db-saveas">Speichern unter …</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue leere Datenbank</button></div>
    <div class="divider"></div><p class="small muted mt0">Die Excel-Datei enthält die Blätter: Mitarbeiter (Übersicht), Grössen (Detaildaten), Lager, Ausgaben, Bestellungen, Bestellpositionen, Grössenhistorie, Protokoll, Artikel (inkl. Mindestbestände) und Statistik. Im Tool selbst sind weder Mitarbeiter- noch Artikeldaten gespeichert.</p></div></div>
@@ -740,7 +763,7 @@ function viewDaten() {
   <div class="grid cols2 mt2">
   <div class="card"><div class="card-h"><h2>${ic('upload', 'width="17"')} Mitarbeiterliste importieren</h2></div><div class="card-b"><p class="mt0">Importiert die Mitarbeiter der Abteilung TIERPFLEGE aus der Grössenliste (Excel, Blatt „Zolli“ oder „Restaurant“). Die Grössen werden automatisch bereinigt; eine Vorschau zeigt das Ergebnis vor der Übernahme.</p><button class="btn" data-act="ma-import">${ic('upload')} Liste auswählen …</button></div></div>
   <div class="card"><div class="card-h"><h2>${ic('alert', 'width="17"')} Daten</h2></div><div class="card-b"><p class="mt0">${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.bestellungen.length} ${S.bestellungen.length===1?'Bestellung':'Bestellungen'}, ${S.ausgaben.length} ${S.ausgaben.length===1?'Ausgabe':'Ausgaben'}.</p><div class="row"><button class="btn danger" data-act="db-reset">Datenbank leeren</button><button class="btn danger" data-act="db-wipe">Alles löschen</button></div></div></div>
-  <div class="card" id="updCard"><div class="card-h"><h2>${ic('refresh', 'width="17"')} Programm-Update</h2></div><div class="card-b"><p class="mt0">Installierte Version <b>${APP_VERSION}</b> vom ${fmtDate(APP_DATUM)}. Das Tool prüft auf GitHub, ob eine neuere Version bereitsteht. Beim Update bleiben alle Daten erhalten (Excel-Datei und Browser-Speicher).</p><label class="check"><input type="checkbox" id="updAuto" data-act="upd-auto" ${UPDATER.autoEnabled() ? 'checked' : ''}> Beim Start automatisch nach Updates suchen</label><div class="row mt1"><button class="btn primary" data-act="upd-check">${ic('refresh')} Nach Update suchen</button><span id="updStatus" class="hint"></span></div></div></div>
+  ${updCardHtml()}
   <div class="card"><div class="card-h"><h2>${ic('users', 'width="17"')} Mitarbeitergrössen zurücksetzen</h2></div><div class="card-b"><p class="mt0">Entfernt die hinterlegten Grössen bei allen Mitarbeitern. Damit werden Bedarf und Fehlmengen auf 0 gesetzt. Mitarbeiter, Lager und Bestellungen bleiben erhalten.</p><button class="btn danger" data-act="gr-reset">Alle Grössen auf 0 setzen</button></div></div>
   </div></div>`;
 }
@@ -764,6 +787,7 @@ async function loadHandle(h, saveAsHandle = true, fallbackPicker = true) {
   try {
     const f = await h.getFile(); const st = await importWorkbook(await f.arrayBuffer());
     if (saveAsHandle) { fileHandle = h; await idbSet('file', h); }
+    await trackFile(f);
     await applyLoadedState(st, 'Datenbank geladen: ' + h.name);
     return true;
   } catch (e) {
@@ -779,7 +803,7 @@ async function loadHandle(h, saveAsHandle = true, fallbackPicker = true) {
 async function reloadHandle() { if (!fileHandle) { await pickOpen(); return; } if (!dirty || await confirmDialog('Neu einlesen', 'Nicht gespeicherte Änderungen gehen verloren. Trotzdem die Excel-Datei neu einlesen?', 'Neu einlesen')) loadHandle(fileHandle, false, true); }
 function uploadFallback() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx';
-  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const st = await importWorkbook(await f.arrayBuffer()); fileHandle = null; await idbSet('file', null); await applyLoadedState(st, 'Datenbank geladen: ' + f.name); } catch (e) { toast(fehlerText(e, f.name), 'err'); } };
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const st = await importWorkbook(await f.arrayBuffer()); fileHandle = null; fileMeta = null; await trackFile(f); await idbSet('file', null); await applyLoadedState(st, 'Datenbank geladen: ' + f.name); } catch (e) { toast(fehlerText(e, f.name), 'err'); } };
   inp.click();
 }
 async function saveAs() {
@@ -802,7 +826,7 @@ function viewHilfe() {
   <h3>PDF und E-Mail</h3><ul><li><b>Bestellung (PDF)</b>: Liste der zu bestellenden Artikel für den Lieferanten.</li><li><b>Ausgabeliste (PDF)</b>: pro Mitarbeiter mit Unterschriftsfeld.</li><li><b>Mail</b>: öffnet eine .eml-Datei mit PDF-Anhang im Standard-Mailprogramm (Outlook). Die Mail wird nicht automatisch versendet.</li></ul>
   <h3>Lieferungen</h3><p>Wenn die Ware eintrifft: Bestellung öffnen → „Lieferung erfassen“. Mengen werden ins Lager gebucht – oder mit „Direkt ausgeben“ sofort beim Mitarbeiter eingetragen. Teillieferungen sind möglich.</p>
   <h3>Statistik</h3><p>Unter „Statistik“ sehen Sie die meist benutzten Artikel, die Top 10 bestellten Artikel, Durchschnittsgrössen und Grössenverteilungen der 10 beliebtesten Artikel, Monats-, Quartals- und Jahresvergleiche sowie Kategorien, Lagerquote und Lagerbestände ohne aktuellen Mitarbeiter-Bedarf. Alle Werte werden laufend aus Ihrer Excel-Datei berechnet und beim Speichern zusätzlich als Blatt „Statistik“ in die Excel geschrieben. Im Tool selbst sind keinerlei Personen- oder Artikeldaten gespeichert.</p>
-  <h3>Updates</h3><p>Das Tool wird über GitHub verteilt. Unter „Daten & Excel → Programm-Update“ oder über „Update prüfen“ in der Seitenleiste sucht das Tool nach einer neuen Version (Internet erforderlich). Ist eine neue Version verfügbar, zeigt es die Änderungen an und installiert sie auf Knopfdruck. Die installierte Version wird laufend ausgetauscht, Sie müssen nie eine Datei ersetzen. Ihre Daten bleiben dabei erhalten. Standardmässig sucht das Tool beim Start einmal pro Tag im Hintergrund nach Updates; das lässt sich abschalten.</p>
+  <h3>Updates</h3><p>Das Tool wird über GitHub verteilt. Unter „Daten & Excel → Programm-Update“ oder über „Update prüfen“ in der Seitenleiste sucht das Tool nach einer neuen Version (Internet erforderlich). Ist eine neue Version verfügbar, zeigt es die Änderungen an und installiert sie auf Knopfdruck. Die neue Version wird im Browser dauerhaft abgelegt und bleibt auch nach dem Schliessen und erneuten Starten aktiv – Ihre Daten (Excel-Datei und Browser-Speicher) bleiben dabei erhalten. Standardmässig sucht das Tool beim Start einmal pro Tag im Hintergrund nach Updates; das lässt sich abschalten.</p><p>Die Programmdatei auf dem PC (z. B. die Datei, auf die Ihre Desktop-Verknüpfung zeigt) wird durch ein Update nicht automatisch verändert. Unter „Daten & Excel → Programm-Update“ zeigt das Tool die Version der Programmdatei an. Ist sie älter als die laufende Version, können Sie sie mit „Programmdatei auf dem PC aktualisieren“ einmalig ersetzen – ab dann genügen alle weiteren Updates ohne Datei.</p>
   <h3>Sicherheit</h3><p>Erstellen Sie regelmässig eine Sicherung mit „Excel herunterladen“. Beim Import einer Datenbank werden alle Blätter validiert; ungültige Dateien werden abgelehnt.</p>
   </div></div></div>`;
 }
@@ -813,6 +837,32 @@ function updModal(j) {
   openModal({ title: 'Update verfügbar', size: 'sm', body: `<p class="mt0">Version <b>${esc(j.version)}</b>${j.datum ? ' vom ' + fmtDate(j.datum) : ''} steht bereit. Installiert ist Version ${APP_VERSION}.</p>${updNotesHtml(j)}<p class="hint mt1">Ihre Daten bleiben erhalten: Sie liegen in der Excel-Datei und im Browser-Speicher. Nach dem Update lädt das Tool mit der neuen Version neu.</p>`, footer: `<button class="btn" data-act="modal-close">Später</button><button class="btn primary" data-act="upd-install">${ic('refresh')} Jetzt aktualisieren</button>` });
 }
 function updStatusSet(html) { const s = $('#updStatus'); if (s) s.innerHTML = html; }
+function updCardHtml() {
+  const fv = (UPDATER.fileVer && UPDATER.fileVer()) || APP_VERSION;
+  const veraltet = UPDATER.fileOutdated ? UPDATER.fileOutdated() : false;
+  const same = UPDATER.cmp(APP_VERSION, fv) === 0;
+  return `<div class="card" id="updCard"><div class="card-h"><h2>${ic('refresh', 'width="17"')} Programm-Update</h2></div><div class="card-b">
+   <table class="tbl tbl-sm kv"><tbody><tr><td class="muted">Laufende Version</td><td class="bold">${APP_VERSION} <span class="muted small">vom ${fmtDate(APP_DATUM)}</span></td></tr><tr><td class="muted">Programmdatei auf dem PC</td><td class="bold">${esc(fv)} ${same ? '<span class="badge ok">aktuell</span>' : veraltet ? '<span class="badge warn">älter</span>' : ''}</td></tr></tbody></table>
+   <p class="mt1">Das Tool prüft auf GitHub, ob eine neuere Version bereitsteht. Updates bleiben nach einem Neustart automatisch erhalten; alle Daten (Excel-Datei und Browser-Speicher) bleiben dabei bestehen.</p>
+   ${veraltet ? `<div class="info mb1" style="border-color:#f0dfb4;background:#fffaf0">${ic('alert', 'width="16" style="vertical-align:-3px;color:#b07d1e"')} Die neuere Version <b>${APP_VERSION}</b> läuft bereits und bleibt auch nach dem nächsten Start aktiv. Damit auch die <b>Programmdatei</b> auf dem PC (z. B. auf dem Desktop) aktuell ist, klicken Sie auf „Programmdatei auf dem PC aktualisieren“ und wählen Sie die bisherige Arbeitskleider-Tool.html – bestätigen Sie dann mit „Ersetzen“.</div>` : ''}
+   <label class="check"><input type="checkbox" id="updAuto" data-act="upd-auto" ${UPDATER.autoEnabled() ? 'checked' : ''}> Beim Start automatisch nach Updates suchen</label>
+   <div class="row mt1"><button class="btn primary" data-act="upd-check">${ic('refresh')} Nach Update suchen</button>${veraltet ? `<button class="btn" data-act="upd-file-save">${ic('save')} Programmdatei auf dem PC aktualisieren</button>` : ''}<span id="updStatus" class="hint"></span></div></div></div>`;
+}
+async function saveProgramFile() {
+  const html = UPDATER.currentHtml ? UPDATER.currentHtml() : '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+  const name = 'Arbeitskleider-Tool.html';
+  if (window.showSaveFilePicker) {
+    const opts = { suggestedName: name, types: [{ description: 'HTML-Programmdatei', accept: { 'text/html': ['.html'] } }] };
+    let h = null;
+    try { h = await window.showSaveFilePicker(Object.assign({ startIn: 'desktop' }, opts)); }
+    catch (e) { if (e.name === 'AbortError') return; try { h = await window.showSaveFilePicker(opts); } catch (e2) { if (e2.name !== 'AbortError') toast(fehlerText(e2), 'err'); return; } }
+    try { const w = await h.createWritable(); await w.write(html); await w.close(); toast('Programmdatei gespeichert: ' + h.name + ' (Version ' + APP_VERSION + ')'); }
+    catch (e) { toast(fehlerText(e), 'err'); }
+    return;
+  }
+  downloadBlob(new Blob([html], { type: 'text/html' }), name);
+  toast('Programmdatei heruntergeladen – ersetzen Sie damit die bisherige Arbeitskleider-Tool.html');
+}
 async function runUpdCheck(manuell) {
   if (manuell) updStatusSet('<span class="dot warn"></span> Suche nach Updates …');
   try {
@@ -916,6 +966,9 @@ document.addEventListener('click', async e => {
     case 'db-new': if (await confirmDialog('Neue leere Datenbank', 'Die aktuelle Datensicherung im Browser wird durch eine leere Datenbank (0 Mitarbeiter, 0 Artikel) ersetzt. Eine bereits gespeicherte Excel-Datei bleibt unverändert. Fortfahren?', 'Erstellen')) { S = freshStartState(); fileHandle = null; await idbSet('file', null); commit(); go('daten'); } return;
     case 'db-reset': if (await confirm2('Datenbank leeren?', `<p>Wenn Sie jetzt fortfahren, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> alle ${S.mitarbeiter.length} Mitarbeiter mit ihren Grössen, alle ${S.artikel.length} Artikel, ${S.lager.length} Lagerpositionen (${S.lager.reduce((a, l) => a + (l.bestand || 0), 0)} Stk), ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, ${S.groessenhistorie.length} Einträge Grössenhistorie und das Protokoll.</li><li><b>Ergebnis:</b> eine leere Datenbank (0 Mitarbeiter, 0 Artikel), da im Tool selbst keine Daten hinterlegt sind.</li><li><b>Nicht betroffen:</b> Ihre Excel-Datei auf dem PC bleibt unverändert, bis Sie „Speichern“ wählen – dann wird sie überschrieben.</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Alle aktuellen Daten im Browser werden endgültig geleert.</b></p><p>Ohne vorherige Excel-Sicherung können Mitarbeiter, Artikel, Grössen und Bestellungen nicht wiederhergestellt werden.</p>`, 'Ja, Datenbank leeren')) { S = freshStartState(); commit('Datenbank geleert'); render(); toast('Datenbank geleert'); } return;
     case 'upd-check': await runUpdCheck(true); return;
+    case 'upd-file-save': await saveProgramFile(); return;
+    case 'db-ort-save': { const el = $('#fOrt'); if (!el) return; S.meta.org.speicherort = el.value.trim(); commit('Speicherort eingetragen'); render(); toast(S.meta.org.speicherort ? 'Speicherort gespeichert (wird mit der Excel-Datei abgelegt)' : 'Speicherort gelöscht'); return; }
+    case 'ma-alle-toggle': UI.maAlle = !UI.maAlle; render(); return;
     case 'upd-install': await updInstall(); return;
     case 'db-wipe': if (await confirm2('Alles löschen?', `<p>Wenn Sie jetzt fortfahren, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> sämtliche Daten im Browser – ${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.lager.length} Lagerpositionen, ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, Historie und Protokoll.</li><li><b>Getrennt:</b> die Verbindung zur Excel-Datei. Die Excel-Datei selbst bleibt auf dem PC erhalten und kann später wieder geöffnet werden.</li><li><b>Danach:</b> Das Tool zeigt wieder den Startbildschirm („Neue Datenbank“ oder „Bestehende Excel öffnen“).</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Die Daten im Browser werden jetzt endgültig gelöscht.</b></p><p>Ohne die Excel-Datei sind sie nicht wiederherstellbar.</p>`, 'Ja, alles löschen')) { localStorage.removeItem(LS_KEY); fileHandle = null; await idbSet('file', null); S = null; render(); } return;
     case 'org-save': S.meta.org.empfaenger = $('#oEmp').value.trim(); S.meta.org.betreff = $('#oBet').value; S.meta.org.mailtext = $('#oText').value; commit('E-Mail-Vorlage geändert'); toast('Vorlage gespeichert'); return;
@@ -957,5 +1010,13 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
   }
   render();
   mindestMeldung();
+  if (UPDATER.fileOutdated && UPDATER.fileOutdated()) {
+    try {
+      if (localStorage.getItem('zb_akl_instshown') !== APP_VERSION) {
+        localStorage.setItem('zb_akl_instshown', APP_VERSION);
+        setTimeout(() => toast('Update auf Version ' + APP_VERSION + ' ist aktiv – bleibt auch nach dem nächsten Start. Unter „Daten & Excel“ kann die Programmdatei auf dem PC aktualisiert werden.'), 900);
+      }
+    } catch (e) { }
+  }
   updAutoStart();
 })();

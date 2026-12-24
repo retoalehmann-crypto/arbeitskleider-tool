@@ -1,12 +1,14 @@
 {
-  "version": "1.0.9",
+  "version": "1.0.10",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "1c04e987518595887643c12998afcc9d05e5917ce6c64c783bcc4ff6cc896823",
+  "sha256": "ff4664c7b92a778fc7d7fc45b308ad956db74bba166fb0bb9b85123630008ea1",
   "notizen": [
-    "Neu: Menü «Statistik» mit Zeitraum-Filter (Jahr oder alle Jahre).",
-    "Meist benutzte Artikel (Top 10 nach Ausgaben), Top 10 bestellte Artikel, Durchschnittsgrösse und häufigste Grösse der 10 beliebtesten Artikel inkl. Grössenverteilung (umschaltbar nach Ausgaben, Bestellungen oder Mitarbeiterprofilen).",
-    "Monats-, Quartals-/Saison- und Jahresvergleich, Auswertung nach Kategorie, Lagerquote, Lagerbestand ohne aktuellen Mitarbeiter-Bedarf, Ausgaben pro Funktion und Top 10 Mitarbeiter, Grössenverteilung aller aktiven Mitarbeiter.",
-    "Datenschutz: Im Tool selbst sind neu gar keine Daten mehr hinterlegt – weder Personen- noch Artikeldaten. Alles liegt ausschliesslich in der Excel-Datenbank; beim Speichern wird das Blatt «Statistik» neu berechnet und mitgespeichert."
+    "Updates bleiben nach dem Schliessen und erneuten Starten des Tools erhalten (neue Version wird dauerhaft im Browser gespeichert und automatisch gestartet).",
+    "Programm-Update: Anzeige der Version der Programmdatei auf dem PC; Knopf «Programmdatei auf dem PC aktualisieren», falls die Datei älter ist als die laufende Version.",
+    "Bestellungen: Knöpfe «Bestellung» (Lieferant) und «Ausgabe» (Mitarbeiter) mit eigenen Symbolen; nur wenn die Bestellung entsprechende Positionen enthält.",
+    "Daten & Excel: Speicherort der Arbeitskleider-Datenbank wird angezeigt (Dateiname, Ordner, Grösse, Änderungsdatum); Ordner einmal eintragen, wird in der Excel gespeichert.",
+    "Mitarbeiterprofil: Kleidergrössen zeigt nur noch Artikel mit hinterlegter Grösse; Umschalter «Alle Artikel anzeigen».",
+    "Seitenleiste: überflüssiger Speichern-Knopf unten links entfernt; Status der Excel-Datei ist anklickbar."
   ]
 }

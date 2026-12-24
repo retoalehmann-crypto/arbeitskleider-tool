@@ -379,3 +379,10 @@ i.ba{background:var(--petrol)}i.bb{background:var(--accent)}
 .hb i.bb{background:var(--accent)}
 @media (max-width:960px){.qgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.hbl{flex-basis:38%;max-width:38%}.vbars i{width:8px}.st-hint{max-width:none;flex:1 1 100%}.qgrid{grid-template-columns:1fr}}
+
+/* Speicherort & Dateiinfos (Daten & Excel), Bestellungs-Knöpfe */
+.tbl.kv td{border-bottom:0;padding:5px 10px 5px 0;background:none}
+.tbl.kv td:first-child{width:170px;white-space:nowrap}
+.tbl.kv{border:0}
+.dbstate{cursor:pointer}
+@media (max-width:1280px){.tbl td.actions .btn .lbl{display:none}}
