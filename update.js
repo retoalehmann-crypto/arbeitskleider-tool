@@ -242,6 +242,20 @@
   /* Feste Referenz für die App: ältere Programmdateien überschreiben sonst beim Start ihr UPDATER-Objekt. */
   window.__zbUpdOk = window.UPDATER.ok;
 
+  /* Nach einem Update läuft im selben Fenster noch die 30-s-Startkontrolle der Vorgängerversion. Sie kennt nur
+     das frühere UPDATER-Objekt; der Start wird aber über __zbUpdOk gemeldet. Deshalb würde sie nach 30 s
+     fälschlich «nicht gestartet» melden. Hier: alte Kontrolle entfernen und eine eigene einrichten. */
+  if (updTrying()) {
+    try { if (window.__zbUpdPurge) window.__zbUpdPurge(); } catch (e) { }
+    let nok = false;
+    window.addEventListener('error', e => { if (!nok) failBox(e.message); }, true);
+    window.addEventListener('unhandledrejection', e => { if (!nok) failBox(e.reason && (e.reason.message || e.reason)); });
+    const nft = setTimeout(() => { if (!nok) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 30000);
+    const nOrigOk = window.UPDATER.ok;
+    const nOk = () => { nok = true; try { clearTimeout(nft); } catch (e) { } const b = document.getElementById('updFail'); if (b) b.remove(); nOrigOk(); };
+    window.UPDATER.ok = nOk; window.__zbUpdOk = nOk;
+  }
+
   /* Wurden wir aus einer gespeicherten Kopie gestartet, läuft im selben Kontext noch der Rest des älteren
      Bootloaders weiter. Ältere Programmdateien (vor 1.0.10) setzen danach ihr eigenes UPDATER-Objekt und
      würden damit dieses Modul überschreiben. Deshalb das eigene Objekt kurz wiederherstellen und die

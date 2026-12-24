@@ -1,3 +1,7 @@
+## 1.0.14
+- Fehler behoben: Nach einem Update erschien nach etwa 30 Sekunden fälschlich die Meldung «Die neue Version hat ein Problem gemeldet». Die neue Version läuft dabei bereits normal; es ging nur um eine interne Kontrolle beim Start.
+- Die Startkontrolle nach einem Update ist jetzt Teil der laufenden Version selbst. Schlägt eine neue Version beim Start wirklich fehl, erscheint die Meldung weiterhin mit Knopf «Vorherige Version wiederherstellen».
+
 ## 1.0.13
 - Neu: Zwei Bereiche «Tierpflege & Handwerk» und «Verwaltung & Shop». Umschalter oben in der Seitenleiste; das Tool merkt sich den letzten Bereich.
 - Mitarbeiter werden einem Bereich zugewiesen. Zuordnung nach Funktion (einstellbar unter «Daten & Excel» → «Zuordnung Funktionen»): Tierpflege, Handwerker, Elektrotechniker und Elektroniker → Tierpflege & Handwerk; Verwaltung, Shop und Kasse → Verwaltung & Shop. Unbekannte Funktionen kommen zu Tierpflege & Handwerk.

@@ -1,17 +1,10 @@
 {
-  "version": "1.0.13",
+  "version": "1.0.14",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "2ddadb46cbaf0ba6102b0e600be50a1142f33c7f573815f454ff5929c346f49a",
+  "sha256": "3e78d047aa5ede3206e0fb17b85f29f61ef0729a564cf50d0e4f35df2cdfec6a",
   "notizen": [
-    "Neu: Zwei Bereiche «Tierpflege & Handwerk» und «Verwaltung & Shop». Umschalter oben in der Seitenleiste; das Tool merkt sich den letzten Bereich.",
-    "Mitarbeiter werden einem Bereich zugewiesen. Zuordnung nach Funktion (einstellbar unter «Daten & Excel» → «Zuordnung Funktionen»): Tierpflege, Handwerker, Elektrotechniker und Elektroniker → Tierpflege & Handwerk; Verwaltung, Shop und Kasse → Verwaltung & Shop. Unbekannte Funktionen kommen zu Tierpflege & Handwerk.",
-    "Mitarbeiterliste, Dashboard, Funktionen-Auswahl und Bestellungen zeigen nur den gewählten Bereich. Im Mitarbeiter-Formular ist der Bereich auswählbar (Vorschlag aus der Funktion).",
-    "Lager bleibt gemeinsam: beide Bereiche sehen und bearbeiten den gleichen Bestand. «Bedarf» zeigt die Aufteilung, z. B. «TP 19 · VW 1».",
-    "Bestellungen (auch Lagerbestellungen) werden nur im bestellenden Bereich angezeigt; Bestellnummern laufen gemeinsam weiter.",
-    "Statistik: Umschalter «Tierpflege», «Verwaltung» oder «Beide».",
-    "Excel: Spalte «Bereich» bei Mitarbeitern, Ausgaben, Bestellungen und Bestellpositionen; Lager mit «Bedarf Tierpflege» und «Bedarf Verwaltung»; neues Blatt «Bereiche» (Zuordnung Funktionen). Bestehende Daten werden beim ersten Start zu Tierpflege & Handwerk.",
-    "PDF-Bestellung und E-Mail-Vorlage: Platzhalter {bereich} und {bereich-kurz}; Standard-Betreff «Bestellung Arbeitskleidung {bereich} Nr. {nr}».",
-    "Name des Programms: «Arbeitskleider Zoo Basel»."
+    "Fehler behoben: Nach einem Update erschien nach etwa 30 Sekunden fälschlich die Meldung «Die neue Version hat ein Problem gemeldet». Die neue Version läuft dabei bereits normal; es ging nur um eine interne Kontrolle beim Start.",
+    "Die Startkontrolle nach einem Update ist jetzt Teil der laufenden Version selbst. Schlägt eine neue Version beim Start wirklich fehl, erscheint die Meldung weiterhin mit Knopf «Vorherige Version wiederherstellen»."
   ]
 }

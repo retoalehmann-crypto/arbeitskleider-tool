@@ -1,5 +1,4 @@
 """Test v1.0.13 – Bereiche (Tierpflege & Handwerk / Verwaltung & Shop). Liest die echte DB lokal (nur Zählungen). Enthält keine Personen- oder Artikeldaten."""
-Bestellungen pro Bereich, Statistik getrennt/beide. Läuft lokal mit der echten Datenbank (nur Zähler werden ausgegeben)."""
 import asyncio, base64, pathlib, subprocess, sys, shutil, openpyxl
 from playwright.async_api import async_playwright
 
@@ -42,7 +41,8 @@ async def main():
         res['2 umschalter vw'] = v2['b'] == 'vw' and v2['on'] == 'vw' and 'Verwaltung' in v2['sub'] and v2['ls'] == 'vw' and '0 Mitarbeiter angezeigt' in t2 and 'Keine Bestellungen in Verwaltung' in t2b
         print('2:', v2, '| MA:', [l for l in t2.split('\n') if 'Mitarbeiter angezeigt' in l], '| Best:', [l for l in t2b.split('\n') if 'Keine Bestellungen' in l])
         # 3 Lager gemeinsam + Bedarf-Aufteilung
-        await pg.evaluate("""() => { // zwei Verwaltungs-Mitarbeiter mit Grösse für A-01 M anlegen
+        # zwei Verwaltungs-Mitarbeiter mit Grösse für A-01 M anlegen
+        await pg.evaluate("""() => {
             const a = S.artikel.find(x => x.aktiv !== false && artikelGroessen(x).includes('M'));
             S.mitarbeiter.push({ id: 'M-901', nachname: 'Testperson', vorname: 'Verwaltung', funktion: 'Kasse', bereich: 'vw', status: 'aktiv', groessen: { [a.id]: { g: 'M', l: '', v: '' } }, erstellt: nowIso() });
             go('lager'); UI.lagOpen = new Set(S.artikel.map(x => x.id)); render();
