@@ -2,6 +2,8 @@
 - Update bleibt jetzt auch dann erhalten, wenn die Programmdatei auf dem PC noch eine ältere Version ist (z. B. die Verknüpfung auf dem Desktop): Die installierte Version wird zusätzlich so gespeichert, dass auch ältere Programmdateien sie beim Start automatisch laden.
 - Ersetzt man die Programmdatei später mit einer gleich neuen oder neueren Version, gewinnt die Datei; die gespeicherte Kopie wird entfernt.
 - Schutz gegen mehrfaches Neuladen beim Start.
+- Start über eine ältere Programmdatei: Reste der alten Datei werden entfernt, die gespeicherte Kopie bleibt stabil.
+- Wird eine neue Programmdatei auf den PC gelegt, startet automatisch wieder die Datei (nur eine gleich neue oder neuere gespeicherte Version bleibt aktiv).
 - Programm-Update: Ältere Programmdateien ohne Versionsangabe werden als «älter als 1.0.10» angezeigt.
 
 ## 1.0.10

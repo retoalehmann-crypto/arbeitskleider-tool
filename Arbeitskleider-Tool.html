@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de-CH">
-<head>
+<head><!--zb-head-start-->
 <meta charset="utf-8">
 <meta name="zb-version" content="1.0.11">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -34,8 +34,10 @@
   const LZ = (typeof LZString !== 'undefined') ? LZString : null;
   /* Version der Programmdatei (aus dem <head> dieser Datei) – im Update-Skript noch vor allen anderen Skripten lesbar */
   const FILE_VER = (() => { try { const m = document.querySelector('meta[name="zb-version"]'); return m ? String(m.content || '') : ''; } catch (e) { return ''; } })();
-  /* Wenn der vorherige Bootloader eine neue Version vorbereitet hat, hier dessen Dateiversion übernehmen (einmalig) */
-  const BOOT_FROM = window.__zbNextFrom ? String(window.__zbNextFrom) : null; window.__zbNextFrom = null;
+  /* Wenn der vorherige Bootloader eine neue Version vorbereitet hat, hier dessen Dateiversion übernehmen (einmalig).
+     Ältere Programmdateien (vor 1.0.10) geben keine Dateiversion mit; dann ist die Datei sicher älter -> '0.0.0'. */
+  const BOOT_FROM = window.__zbNextFrom != null ? String(window.__zbNextFrom) : (window.__UPDATING ? '0.0.0' : null);
+  window.__zbNextFrom = null;
 
   /* Alle Ereignis-Listener und Timer dieses Kontexts mitschreiben, damit die vorherige Version
      vor dem Ersetzen sauber entfernt werden kann. Chrome setzt den Skript-Kontext nach document.open
@@ -66,6 +68,7 @@
   }
   function splitInst(s) { const i = String(s || '').indexOf('|'); return i < 0 ? ['', ''] : [String(s).slice(0, i), String(s).slice(i + 1)]; }
   let booted = false;        // pro Laden höchstens einmal neu schreiben (keine Endlosschleife)
+  let SRC_HTML = '';         // unverändertes HTML der Version, die gestartet wurde (falls aus einer gespeicherten Kopie)
   function writeDoc(html, ver) {
     if (booted) return; booted = true;
     purge();                 // alte App: Handler und Timer entfernen
@@ -77,14 +80,20 @@
   (function prepare() {
     if (!LZ) return;
     const s = ls.get(K_NEXT);
-    if (s) {                                   // 1) frisch heruntergeladene Version (Update oder Wiederherstellung)
-      ls.del(K_NEXT);
+    if (s) {                                   // 1) frisch heruntergeladene bzw. zuletzt installierte Version
       const [ver, z] = splitInst(s);
-      let html = ''; try { html = LZ.decompressFromUTF16(z) || ''; } catch (e) { }
-      if (ver && /^<!doctype html/i.test(html.trim())) {
-        window.__zbNextFrom = FILE_VER || '0.0.0'; // neue Instanz weiss so, dass sie neuer ist als die Datei
-        writeDoc(html, ver);
+      if (!FILE_VER || cmp(ver, FILE_VER) > 0) { // Datei älter oder ohne Versionsangabe -> gespeicherte Version starten
+        ls.del(K_NEXT);
+        let html = ''; try { html = LZ.decompressFromUTF16(z) || ''; } catch (e) { }
+        if (ver && /^<!doctype html/i.test(html.trim())) {
+          SRC_HTML = html;
+          window.__zbNextFrom = FILE_VER || '0.0.0'; // neue Instanz weiss so, dass sie neuer ist als die Datei
+          writeDoc(html, ver);
+        }
+        return;
       }
+      ls.del(K_NEXT);                          // Datei gleich neu oder neuer -> die Datei gewinnt
+      const [iv0] = splitInst(ls.get(K_INST)); if (!iv0 || cmp(iv0, FILE_VER) <= 0) ls.del(K_INST);
       return;
     }
     const inst = ls.get(K_INST);
@@ -96,14 +105,31 @@
     if (!iver || !FILE_VER || cmp(iver, FILE_VER) <= 0) { ls.del(K_INST); return; }
     let ihtml = ''; try { ihtml = LZ.decompressFromUTF16(iz) || ''; } catch (e) { }
     if (!/^<!doctype html/i.test(ihtml.trim())) { ls.del(K_INST); return; }
+    SRC_HTML = ihtml;
     writeDoc(ihtml, iver);                     // 2) zuletzt erfolgreich installierte Version starten
   })();
 
+  /* Reste einer älteren Programmdatei entfernen, die der Browser nach document.write ans Ende von HEAD bzw. BODY
+     angehängt hat. Im HEAD ab dem Marker <!--zb-head-end-->, im BODY nach #zb-end. */
+  function dropRest(root) {
+    root = root || document;
+    const head = root.querySelector('head'), body = root.querySelector('body');
+    if (head) {
+      let start = null, end = null;
+      for (let n = head.firstChild; n; n = n.nextSibling) if (n.nodeType === 8) { const v = n.nodeValue || ''; if (/zb-head-start/.test(v)) start = n; else if (/zb-head-end/.test(v)) end = n; }
+      if (start) { let n = head.firstChild; while (n && n !== start) { const x = n.nextSibling; n.remove(); n = x; } }
+      if (end) { let n = end.nextSibling; while (n) { const x = n.nextSibling; n.remove(); n = x; } }
+    }
+    if (body) { const e = body.querySelector('#zb-end'); if (e) { let n = e.nextSibling; while (n) { const x = n.nextSibling; n.remove(); n = x; } } }
+  }
   function cleanHtml() {
     const c = document.documentElement.cloneNode(true);
     const t = c.querySelector('#toasts'); if (t) t.innerHTML = '';
     c.querySelectorAll('.modal-bg, .toast, #updFail').forEach(el => el.remove());
     const bt = c.querySelector('#btnSaveTop'); if (bt) bt.removeAttribute('style');
+    /* Startet ein älterer Bootloader die neue Version, hängt der Browser den Rest der alten Datei ans Ende des
+       Body an. Alles nach dem Endmarker #zb-end gehört nicht zur laufenden Version und wird entfernt. */
+    dropRest(c);
     return '<!DOCTYPE html>\n' + c.outerHTML;
   }
   /* Laufende Version dauerhaft als installierte Version ablegen (nach erfolgreichem Start) */
@@ -118,13 +144,13 @@
       return false;
     }
     ls.del(K_PREV);                       // Sicherungskopie der Vorgängerversion nicht mehr nötig -> Platz freigeben
-    const z = LZ.compressToUTF16(cleanHtml());
+    const z = LZ.compressToUTF16(SRC_HTML && /^<!doctype html/i.test(SRC_HTML.trim()) ? SRC_HTML : cleanHtml());
     const ok = ls.set(K_INST, ver + '|' + z);
     /* Zusätzlich als "nächste Version" ablegen: Programmdateien vor Version 1.0.10 kennen die installierte
        Version nicht, werten aber diesen Schlüssel beim Start aus. So bleibt das Update auch dann erhalten,
        wenn die Desktop-Datei noch die ältere Version ist. */
     const okNext = ls.set(K_NEXT, ver + '|' + z);
-    window.__zbInstInfo = { ok, okNext, ver, fileVer: fv, chars: z.length };
+    window.__zbInstInfo = { ok, okNext, ver, fileVer: fv, chars: z.length, src: !!SRC_HTML };
     return ok;
   }
 
@@ -220,6 +246,20 @@
     ok() { const ver = window.__UPDATING || ''; if (updTrying()) { try { localStorage.removeItem(K_TRY); } catch (e) { } } setTimeout(() => { try { persistInstalled(ver); } catch (e) { window.__zbInstErr = String(e && (e.stack || e.message || e)); } }, 150); },
     trying: updTrying
   };
+
+  /* Wurden wir aus einer gespeicherten Kopie gestartet, läuft im selben Kontext noch der Rest des älteren
+     Bootloaders weiter. Ältere Programmdateien (vor 1.0.10) setzen danach ihr eigenes UPDATER-Objekt und
+     würden damit dieses Modul überschreiben. Deshalb das eigene Objekt kurz wiederherstellen und die
+     installierte Version unabhängig von ok() sicher speichern. */
+  if (window.__UPDATING) {
+    const MINE = window.UPDATER;
+    /* Reste der älteren Programmdatei hinter dem Endmarker entfernen (verändert die Anzeige nicht, die App steht davor) */
+    setTimeout(() => dropRest(), 0); setTimeout(() => dropRest(), 1200);
+    const heal = n => { if (window.UPDATER !== MINE) window.UPDATER = MINE; if (n < 12) setTimeout(() => heal(n + 1), n < 3 ? 0 : 25); };
+    setTimeout(() => heal(0), 0);
+    /* nur speichern, wenn die neue Version wirklich gestartet ist (ok() hat K_TRY entfernt); bei einem Fehler wird nicht gespeichert */
+    setTimeout(() => { if (updTrying()) return; try { persistInstalled(window.__UPDATING); } catch (e) { window.__zbInstErr = String(e && (e.stack || e.message || e)); } }, 450);
+  }
 
   if (updTrying()) {
     let oks = false, ftimer = 0;
@@ -624,7 +664,7 @@ i.ba{background:var(--petrol)}i.bb{background:var(--accent)}
 .tbl.kv{border:0}
 .dbstate{cursor:pointer}
 @media (max-width:1280px){.tbl td.actions .btn .lbl{display:none}}
-</style>
+</style><!--zb-head-end-->
 </head>
 <body>
 <div class="app" id="app">
@@ -2986,5 +3026,6 @@ try{Object.defineProperty(window,"updInstall",{get:()=>updInstall,configurable:t
 try{Object.defineProperty(window,"updAutoStart",{get:()=>updAutoStart,configurable:true,enumerable:false});}catch(e){}
 
 })();</script>
+<div id="zb-end" hidden></div><!-- Ende des Programms: alles danach (z. B. Rest einer älteren Programmdatei) gehört nicht zur Version -->
 </body>
 </html>

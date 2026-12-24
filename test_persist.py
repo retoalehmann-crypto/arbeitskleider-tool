@@ -53,7 +53,7 @@ class Mock:
 H11 = build('1.0.12')
 H12 = build('1.0.13')
 DIST.write_text(ORIG, encoding='utf-8')
-F_ORIG = D / 'testout' / 'datei_1.0.10.html'; F_ORIG.write_text(subprocess.check_output(['git', 'show', 'HEAD:Arbeitskleider-Tool.html'], cwd=D).decode('utf-8'), encoding='utf-8')
+F_ORIG = D / 'testout' / 'datei_1.0.10.html'; F_ORIG.write_text(subprocess.check_output(['git', 'show', 'aad82e2:Arbeitskleider-Tool.html'], cwd=D).decode('utf-8'), encoding='utf-8')
 F_11 = D / 'testout' / 'datei_1.0.12.html'; F_11.write_text(H11, encoding='utf-8')
 F_12 = D / 'testout' / 'datei_1.0.13.html'; F_12.write_text(H12, encoding='utf-8')
 
@@ -124,6 +124,7 @@ async def main():
         await pg.click('[data-act=nav][data-v=daten]'); await pg.wait_for_timeout(400)
         karte = await pg.locator('#updCard').inner_text()
         res['1 hinweis'] = 'Programmdatei auf dem PC aktualisieren' in karte and 'älter' in karte
+        if not res['1 hinweis']: print('KARTE:', karte[:400])
         await pg.screenshot(path=str(OUT / 'p10_updcard.png'), full_page=True)
         await ctx.close()
         # ---------- 2) Datei ersetzt (1.0.11) -> Datei gewinnt, installierte Kopie entfernt ----------
