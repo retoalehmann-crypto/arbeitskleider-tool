@@ -161,7 +161,7 @@ async def main():
         print('4: #btnSave vorhanden:', btn, info)
         # Speicherort
         await pg.click('[data-act=nav][data-v=daten]'); await pg.wait_for_timeout(300)
-        await pg.fill('#fOrt', 'C:\\Users\\Reto\\OneDrive\\Arbeitskleider')
+        await pg.fill('#fOrt', 'D:\\Kleider\\Testordner')
         await pg.click('[data-act=db-ort-save]'); await pg.wait_for_timeout(300)
         ort = await pg.evaluate("S.meta.org.speicherort")
         card = await pg.locator('#content .card').first.inner_text()
@@ -178,7 +178,7 @@ async def main():
             for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
             const s2 = await importWorkbook(buf.buffer); return s2.meta.org.speicherort;
         }''', exp_b64)
-        res['5 speicherort'] = ort == 'C:\\Users\\Reto\\OneDrive\\Arbeitskleider' and 'Speicherort der Arbeitskleider-Datenbank (Ordner)' in card and 'Speicherort (Ordner)' in vals and re_ort == ort
+        res['5 speicherort'] = ort == 'D:\\Kleider\\Testordner' and 'Speicherort der Arbeitskleider-Datenbank (Ordner)' in card and 'Speicherort (Ordner)' in vals and re_ort == ort
         print('5: Speicherort gespeichert:', ort, '| in Karte:', 'Speicherort der Arbeitskleider-Datenbank (Ordner)' in card, '| in Excel:', 'Speicherort (Ordner)' in vals, '| Reload:', re_ort)
         await pg.screenshot(path=str(OUT / 'p10_daten.png'), full_page=True)
 
