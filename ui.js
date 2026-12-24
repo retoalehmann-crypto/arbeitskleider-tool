@@ -64,6 +64,7 @@ function updateSaveState() {
 function onStateLoaded(source) { closeModal(); route = { view: route.view || 'dashboard', param: route.param }; render(); if (source) toast(source); mindestMeldung(); }
 function mindestMeldung() { if (!S) return; const ms = mindestStatus(); if (!ms.length) return; const f = ms.filter(x => x.fehlt > 0).length; setTimeout(() => toast(`${ms.length} ${ms.length === 1 ? 'Grösse ist' : 'Grössen sind'} unter dem Mindestbestand${f ? ' – ' + f + ' mit „Fehlende nachbestellen“ bestellen' : ''}`, 'err'), 450); }
 function go(view, param) { route = { view, param: param || null }; location.hash = '#/' + view + (param ? '/' + encodeURIComponent(param) : ''); render(); }
+let lastRenderKey = '';
 function render() {
   $('#toasts'); 
   if (!S) { $('#side').style.display = 'none'; $('#app').style.gridTemplateColumns = '1fr'; $('#title').textContent = 'Willkommen'; $('#nav').innerHTML = ''; $('#saveState').innerHTML = ''; $('#btnSaveTop').style.display = 'none'; $('#content').innerHTML = welcomeHtml(); updateSaveState(); return; }
@@ -73,11 +74,14 @@ function render() {
   const nMind = mindestStatus().length;
   $('#nav').innerHTML = `<div class="navsec">Arbeitskleider</div>` + NAV.map(([v, i, l]) => `<a data-act="nav" data-v="${v}" class="${route.view === v || (v === 'mitarbeiter' && route.view === 'ma-detail') ? 'active' : ''}">${ic(i)}<span>${l}</span>${v === 'bestellungen' && openBest ? `<span class="badge warn">${openBest}</span>` : ''}${v === 'lager' && nMind ? `<span class="badge bad" title="Artikel unter Mindestbestand">${nMind}</span>` : ''}</a>`).join('');
   $('#title').textContent = TITLES[route.view] || '';
-  const y = window.scrollY; 
   const c = $('#content');
+  const rk = route.view + '|' + (route.param || '');
+  const sameView = rk === lastRenderKey; lastRenderKey = rk;
+  const st = c.scrollTop, sl = c.scrollLeft;
   const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, bestellungen: viewBestellungen, daten: viewDaten, hilfe: viewHilfe };
   c.innerHTML = (fns[route.view] || viewDashboard)() || '';
-  c.scrollTop = 0;
+  /* Gleiche Ansicht neu gezeichnet (z. B. Lager +/−): Scrollposition beibehalten, sonst nach oben */
+  if (sameView) { c.scrollTop = st; c.scrollLeft = sl; } else c.scrollTop = 0;
   updateSaveState();
   if (route.view === 'bestellen') calcAdd();
 }

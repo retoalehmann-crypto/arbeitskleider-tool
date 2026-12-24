@@ -1,9 +1,9 @@
 {
-  "version": "1.0.2",
+  "version": "1.0.3",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "97b93a2af472c4cb0293774960a4f7650835e9283b3ccaa312cf034ebde2a4dc",
+  "sha256": "fa4f4d4047ae0883451f67ccbf93f06305e9d23d0b512283be15961f504e2370",
   "notizen": [
-    "Nach dem Update keine falsche Fehlermeldung mehr, wenn die Excel-Datei lange zum Laden braucht"
+    "Lager: Nach +/− bleibt die Liste an der gleichen Stelle (kein Springen nach oben mehr)"
   ]
 }

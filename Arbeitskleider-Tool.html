@@ -504,7 +504,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
     <div class="side-foot">
       <div class="dbstate" id="dbState"></div>
       <button class="btn sm" id="btnSave" data-act="save-top" style="justify-content:center">In Excel speichern</button>
-    <div class="verline"><span>Version <b>1.0.2</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
+    <div class="verline"><span>Version <b>1.0.3</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
     </div>
   </aside>
   <main class="main" id="main">
@@ -997,7 +997,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.2', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.3', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1471,6 +1471,7 @@ function updateSaveState() {
 function onStateLoaded(source) { closeModal(); route = { view: route.view || 'dashboard', param: route.param }; render(); if (source) toast(source); mindestMeldung(); }
 function mindestMeldung() { if (!S) return; const ms = mindestStatus(); if (!ms.length) return; const f = ms.filter(x => x.fehlt > 0).length; setTimeout(() => toast(`${ms.length} ${ms.length === 1 ? 'Grösse ist' : 'Grössen sind'} unter dem Mindestbestand${f ? ' – ' + f + ' mit „Fehlende nachbestellen“ bestellen' : ''}`, 'err'), 450); }
 function go(view, param) { route = { view, param: param || null }; location.hash = '#/' + view + (param ? '/' + encodeURIComponent(param) : ''); render(); }
+let lastRenderKey = '';
 function render() {
   $('#toasts'); 
   if (!S) { $('#side').style.display = 'none'; $('#app').style.gridTemplateColumns = '1fr'; $('#title').textContent = 'Willkommen'; $('#nav').innerHTML = ''; $('#saveState').innerHTML = ''; $('#btnSaveTop').style.display = 'none'; $('#content').innerHTML = welcomeHtml(); updateSaveState(); return; }
@@ -1480,11 +1481,14 @@ function render() {
   const nMind = mindestStatus().length;
   $('#nav').innerHTML = `<div class="navsec">Arbeitskleider</div>` + NAV.map(([v, i, l]) => `<a data-act="nav" data-v="${v}" class="${route.view === v || (v === 'mitarbeiter' && route.view === 'ma-detail') ? 'active' : ''}">${ic(i)}<span>${l}</span>${v === 'bestellungen' && openBest ? `<span class="badge warn">${openBest}</span>` : ''}${v === 'lager' && nMind ? `<span class="badge bad" title="Artikel unter Mindestbestand">${nMind}</span>` : ''}</a>`).join('');
   $('#title').textContent = TITLES[route.view] || '';
-  const y = window.scrollY; 
   const c = $('#content');
+  const rk = route.view + '|' + (route.param || '');
+  const sameView = rk === lastRenderKey; lastRenderKey = rk;
+  const st = c.scrollTop, sl = c.scrollLeft;
   const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, bestellungen: viewBestellungen, daten: viewDaten, hilfe: viewHilfe };
   c.innerHTML = (fns[route.view] || viewDashboard)() || '';
-  c.scrollTop = 0;
+  /* Gleiche Ansicht neu gezeichnet (z. B. Lager +/−): Scrollposition beibehalten, sonst nach oben */
+  if (sameView) { c.scrollTop = st; c.scrollLeft = sl; } else c.scrollTop = 0;
   updateSaveState();
   if (route.view === 'bestellen') calcAdd();
 }
@@ -2368,6 +2372,7 @@ try{Object.defineProperty(window,"updateSaveState",{get:()=>updateSaveState,conf
 try{Object.defineProperty(window,"onStateLoaded",{get:()=>onStateLoaded,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"mindestMeldung",{get:()=>mindestMeldung,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"go",{get:()=>go,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"lastRenderKey",{get:()=>lastRenderKey,set:v=>{lastRenderKey=v},configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"render",{get:()=>render,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"welcomeHtml",{get:()=>welcomeHtml,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"viewDashboard",{get:()=>viewDashboard,configurable:true,enumerable:false});}catch(e){}

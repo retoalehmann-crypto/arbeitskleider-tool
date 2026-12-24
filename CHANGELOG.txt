@@ -1,3 +1,6 @@
+## 1.0.3
+Lager: Nach +/− bleibt die Liste an der gleichen Stelle (kein Springen nach oben mehr)
+
 ## 1.0.2
 Nach dem Update keine falsche Fehlermeldung mehr, wenn die Excel-Datei lange zum Laden braucht
 
