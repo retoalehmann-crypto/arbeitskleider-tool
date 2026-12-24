@@ -56,6 +56,8 @@ function confirmDialog(title, html, okLabel = 'Bestätigen', danger = false) {
     m.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) { lastDialogVals = {}; $$('input,select,textarea', m).forEach(x => { if (x.id) lastDialogVals[x.id] = x.value; }); closeModal(); res(b.dataset.c === '1'); } else if (e.target === m) { closeModal(); res(false); } });
   });
 }
+/* Zwei Bestätigungen hintereinander für Aktionen, die Daten unwiderruflich ändern */
+async function confirm2(t1, h1, ok1, t2, h2, ok2) { if (!await confirmDialog(t1, h1, ok1, true)) return false; return await confirmDialog(t2, h2, ok2, true); }
 function updateSaveState() {
   const t = $('#saveState'); if (t) t.innerHTML = dirty ? `<span class="dot warn"></span> Änderungen nicht in Excel gespeichert` : `<span class="dot ok"></span> ${fileHandle ? 'Mit Excel-Datei verbunden' : 'Im Browser gesichert'}`;
   const sb = $('#dbState'); if (sb) sb.innerHTML = `<span class="dot ${fileHandle ? (dirty ? 'warn' : 'ok') : 'bad'}"></span><span class="name">${esc(fileHandle ? fileHandle.name : 'Keine Excel-Datei')}</span>`;
@@ -239,7 +241,7 @@ async function toggleMa(id, on) {
 /* ---------- Import Original-Liste ---------- */
 function importOriginalFile() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx,.xls';
-  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); const parsed = parseOriginalWorkbook(wb); if (!parsed.length) { toast('Keine Mitarbeiter der Abteilung TIERPFLEGE gefunden.', 'err'); return; } showImportPreview(parsed); } catch (e) { console.error(e); toast('Datei konnte nicht gelesen werden: ' + e.message, 'err'); } };
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); const parsed = parseOriginalWorkbook(wb); if (!parsed.length) { toast('Keine Mitarbeiter der Abteilung TIERPFLEGE gefunden.', 'err'); return; } showImportPreview(parsed); } catch (e) { console.error(e); toast(fehlerText(e, f && f.name), 'err'); } };
   inp.click();
 }
 function parseCell(val, typ) {
@@ -335,14 +337,14 @@ function viewLager() {
     if (UI.lagWarnOnly && !m) return '';
     if (m) warnCount++;
     const chips = Object.entries(perG).sort((x, y) => variantCmp(a, { g: x[0], l: '' }, { g: y[0], l: '' })).map(([g, n]) => `<span class="gchip ${n ? '' : 'zero'}" title="Bestand Grösse ${esc(g)}"><b>${n}</b> ${esc(g === 'Einheitsgrösse' ? 'Einh.' : g)}</span>`).join('');
-    const vari = vars.map(v => { const id = lagerKey(a.id, v.g, v.l); const best = lagerBestand(a.id, v.g, v.l); const b = bd[id] || 0; const md = mindestGet(a, v.g, v.l); const lowM = md > 0 && best < md; const fehlM = lowM ? md - best : 0;
+    const vari = vars.map(v => { const id = lagerKey(a.id, v.g, v.l); const best = lagerBestand(a.id, v.g, v.l); const b = bd[id] || 0; const md = mindestGet(a, v.g, v.l); const lowM = md > 0 && best < md; const offen = lagerOffenBestellt(a.id, v.g, v.l); const fehlM = lowM ? Math.max(0, md - best - offen) : 0; const bestelltM = lowM && fehlM === 0 && offen > 0;
       const gtxt = v.g === 'Einheitsgrösse' ? 'Einheitsgrösse' : (sm && v.l ? v.g + ' ' + v.l : v.g);
       const btnIssue = `<button class="btn sm" data-act="lag-issue" data-id="${esc(id)}" title="An Mitarbeiter ausgeben" ${best ? '' : 'disabled'}>${ic('user')}</button>`, btnMove = `<button class="btn sm" data-act="lag-move" data-id="${esc(id)}" title="Ein-/Ausgang erfassen">${ic('edit')}</button>`;
-      if (sm) return `<tr class="sub"><td colspan="${spanAll}" class="msub"><span class="chip ${best ? '' : 'empty'}">${esc(gtxt)}</span><span class="st"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b>${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span><span class="mindlbl">${md ? `<span class="mdcell ${lowM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? ' – es fehlen ' + (md - best) + ' Stk' : ''}">${md}</span>` : '<span class="muted">Mind. –</span>'}</span>${fehlM ? `<span class="fl" title="Mindestbestand nicht erreicht">${fehlM} fehlt</span>` : ''}<span class="sp"></span><span class="nw">${btnIssue}${btnMove}</span></td></tr>`;
+      if (sm) return `<tr class="sub"><td colspan="${spanAll}" class="msub"><span class="chip ${best ? '' : 'empty'}">${esc(gtxt)}</span><span class="st"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b>${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span><span class="mindlbl">${md ? `<span class="mdcell ${fehlM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? (fehlM ? ' – es fehlen ' + fehlM + ' Stk' : ' – ' + offen + ' Stk bestellt') : ''}">${md}</span>` : '<span class="muted">Mind. –</span>'}</span>${fehlM ? `<span class="fl" title="Mindestbestand nicht erreicht">${fehlM} fehlt</span>` : (bestelltM ? `<span class="badge petrol" title="Schon bestellt – nicht doppelt nachbestellen">${offen} bestellt</span>` : '')}<span class="sp"></span><span class="nw">${btnIssue}${btnMove}</span></td></tr>`;
       return `<tr class="sub"><td></td><td>${v.g === 'Einheitsgrösse' ? '<span class="chip">Einheitsgrösse</span>' : `<span class="chip ${best ? '' : 'empty'}">${esc(sm && v.l ? v.g + ' ' + v.l : v.g)}</span>`}</td><td>${esc(v.l || '')}</td>
       <td class="num"><span class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b style="min-width:34px;text-align:center">${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span></td>
-      <td class="num">${md ? `<span class="mdcell ${lowM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? ' – es fehlen ' + (md - best) + ' Stk' : ''}">${md}</span>` : '<span class="muted">–</span>'}</td>
-      <td class="num">${b || '<span class="muted">0</span>'}</td><td class="num ${fehlM ? 'low' : ''}">${fehlM || ''}</td>
+      <td class="num">${md ? `<span class="mdcell ${fehlM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? (fehlM ? ' – es fehlen ' + fehlM + ' Stk' : ' – ' + offen + ' Stk bestellt') : ''}">${md}</span>` : '<span class="muted">–</span>'}</td>
+      <td class="num">${b || '<span class="muted">0</span>'}</td><td class="num ${fehlM ? 'low' : ''}">${fehlM || (bestelltM ? `<span class="badge petrol" title="Schon bestellt – nicht doppelt nachbestellen">bestellt</span>` : '')}</td>
       <td class="actions">${btnIssue}${btnMove}</td></tr>`; }).join('');
     const chev = `<span class="gchev">${open ? ic('down', 'width="15" height="15"') : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>'}</span>`;
     const artHtml = `<b>${esc(a.name)}</b> <span class="muted small">${esc(a.code || '')}</span> ${a.aktiv === false ? '<span class="badge grey">inaktiv</span>' : ''}${m ? ` <span class="badge bad">${ic('alert', 'width="12"')} ${mine.length} Gr. unter Mindest</span>` : ''}<div class="small muted">${esc(a.kategorie || '')}${a.schnitt ? ' · ' + esc(a.schnitt) : ''} · <b>${total}</b> Stk total</div>`;
@@ -667,30 +669,47 @@ function viewDaten() {
 }
 async function pickOpen() {
   if (!window.showOpenFilePicker) { uploadFallback(); return; }
-  if (fileHandle) { try { const p = await fileHandle.requestPermission({ mode: 'readwrite' }); if (p === 'granted') { await loadHandle(fileHandle, false); return; } } catch (err) {} }
+  if (fileHandle) {
+    let ok = false;
+    try { const p = await fileHandle.requestPermission({ mode: 'readwrite' }); ok = p === 'granted'; } catch (err) { }
+    if (ok) { await loadHandle(fileHandle, false, true); return; }
+    await forgetHandle(); render();
+  }
+  await pickNewFile();
+}
+async function pickNewFile() {
   try {
     const [h] = await window.showOpenFilePicker({ types: [{ description: 'Excel-Datei', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }], multiple: false });
-    await loadHandle(h, true);
-  } catch (e) { if (e.name !== 'AbortError') toast('Öffnen abgebrochen oder fehlgeschlagen', 'err'); }
+    await loadHandle(h, true, false);
+  } catch (e) { if (e.name !== 'AbortError') toast(fehlerText(e), 'err'); }
 }
-async function loadHandle(h, saveAsHandle = true) {
+async function loadHandle(h, saveAsHandle = true, fallbackPicker = true) {
   try {
     const f = await h.getFile(); const st = await importWorkbook(await f.arrayBuffer());
     if (saveAsHandle) { fileHandle = h; await idbSet('file', h); }
     await applyLoadedState(st, 'Datenbank geladen: ' + h.name);
-  } catch (e) { console.error(e); toast(e.message || 'Datei konnte nicht geladen werden', 'err'); }
+    return true;
+  } catch (e) {
+    console.error(e); const tot = handleTot(e);
+    if (tot && h === fileHandle) { await forgetHandle(); render(); }
+    let msg = fehlerText(e, h && h.name);
+    if (tot && msg) msg += fallbackPicker && window.showOpenFilePicker ? ' Bitte wählen Sie die Datei jetzt neu aus.' : ' Bitte wählen Sie unter „Daten & Excel“ die Datei neu aus.';
+    if (msg) toast(msg, 'err');
+    if (tot && fallbackPicker && window.showOpenFilePicker) await pickNewFile();
+    return false;
+  }
 }
-async function reloadHandle() { if (!fileHandle) return; if (!dirty || await confirmDialog('Neu einlesen', 'Nicht gespeicherte Änderungen gehen verloren. Trotzdem die Excel-Datei neu einlesen?', 'Neu einlesen')) loadHandle(fileHandle, false); }
+async function reloadHandle() { if (!fileHandle) { await pickOpen(); return; } if (!dirty || await confirmDialog('Neu einlesen', 'Nicht gespeicherte Änderungen gehen verloren. Trotzdem die Excel-Datei neu einlesen?', 'Neu einlesen')) loadHandle(fileHandle, false, true); }
 function uploadFallback() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx';
-  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const st = await importWorkbook(await f.arrayBuffer()); fileHandle = null; await idbSet('file', null); await applyLoadedState(st, 'Datenbank geladen: ' + f.name); } catch (e) { toast(e.message, 'err'); } };
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const st = await importWorkbook(await f.arrayBuffer()); fileHandle = null; await idbSet('file', null); await applyLoadedState(st, 'Datenbank geladen: ' + f.name); } catch (e) { toast(fehlerText(e, f.name), 'err'); } };
   inp.click();
 }
 async function saveAs() {
   const buf = await exportWorkbookWithOrg(S);
   if (!window.showSaveFilePicker) { downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank.xlsx'); setDirty(false); return; }
   try { const h = await window.showSaveFilePicker({ suggestedName: 'Arbeitskleider-Datenbank.xlsx', types: [{ description: 'Excel-Datei', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] }); fileHandle = h; await idbSet('file', h); await writeToHandle(buf); setDirty(false); persistLocal(); log('Datenbank gespeichert unter', h.name); persistLocal(); toast('Gespeichert: ' + h.name); render(); }
-  catch (e) { if (e.name !== 'AbortError') toast(e.message, 'err'); }
+  catch (e) { if (e.name !== 'AbortError') toast(fehlerText(e), 'err'); }
 }
 
 /* ---------- Hilfe ---------- */
@@ -701,7 +720,7 @@ function viewHilfe() {
   <h3>Mitarbeiter</h3><p>Unter „Mitarbeiter“ legen Sie neue Mitarbeiter an und pflegen deren Grössen. Über „Als inaktiv setzen“ werden ausgetretene Mitarbeiter deaktiviert; sie bleiben mit ihrer Historie erhalten, erscheinen aber nicht mehr im Bestellformular. Grössenänderungen werden automatisch in der Grössenhistorie protokolliert.</p>
   <h3>Artikel</h3><p>Unter „Artikel“ legen Sie Artikel an, bearbeiten oder löschen sie. Löschen Sie einen Artikel, der in Bestellungen oder Ausgaben vorkommt, wird er stattdessen archiviert: Er verschwindet aus den Listen, der Verlauf bleibt erhalten. Archivierte Artikel können wieder aktiviert werden. Mindestbestände, Grössen, Kategorie und Schnitt pflegen Sie im Formular „Artikel bearbeiten“.</p>
   <h3>Lager</h3><p>Das Lager zeigt die Artikel als übersichtliche Liste mit dem Bestand jeder Grösse. Klicken Sie auf einen Artikel, werden die Grössen mit Bestand pro Grösse und Länge ausgeklappt; ein weiterer Klick klappt sie wieder ein. „Alle aufklappen“ zeigt sämtliche Grössen auf einmal. Bestände ändern Sie mit +/−, über „Wareneingang“ (nach Lieferung) oder „Bestandskorrektur“ (z. B. Inventur). „Bedarf“ zeigt, wie viele aktive Mitarbeiter diese Grösse benötigen.</p>
-  <h3>Mindestbestand</h3><p>Für Standardartikel, die immer an Lager sein müssen, klicken Sie in der Lagerliste oder unter „Artikel“ auf „Mindestbestand festlegen“. Dort legen Sie pro Grösse (bei Hosen zusätzlich pro Länge) die Mindestmenge fest, z. B. M: 1 und L: 1. Sinkt der Gesamtbestand darunter, erscheint beim Öffnen des Tools eine Meldung, ein rotes Abzeichen beim Menü „Lager“, ein Banner im Lager und ein Hinweis auf der Übersicht. Mit „Fehlende nachbestellen“ erstellt das Tool mit einem Klick eine Lagerbestellung mit den fehlenden Stück – als PDF und Mail-Entwurf an den Lieferanten. Bereits offene Lagerbestellungen werden angerechnet, es wird also nicht doppelt bestellt.</p>
+  <h3>Mindestbestand</h3><p>Für Standardartikel, die immer an Lager sein müssen, klicken Sie in der Lagerliste oder unter „Artikel“ auf „Mindestbestand festlegen“. Dort legen Sie pro Grösse (bei Hosen zusätzlich pro Länge) die Mindestmenge fest, z. B. M: 1 und L: 1. Sinkt der Gesamtbestand darunter, erscheint beim Öffnen des Tools eine Meldung, ein rotes Abzeichen beim Menü „Lager“, ein Banner im Lager und ein Hinweis auf der Übersicht. Mit „Fehlende nachbestellen“ erstellt das Tool mit einem Klick eine Lagerbestellung mit den fehlenden Stück – als PDF und Mail-Entwurf an den Lieferanten. Bereits offene Lagerbestellungen werden angerechnet, es wird also nicht doppelt bestellt: In der Lagerliste erscheint dafür „bestellt“ statt einer Fehlmenge, und die bestellten Stück werden nicht erneut vorgeschlagen.</p>
   <h3>Bestellung</h3><p>Mitarbeiter und Artikel wählen – Grösse und Länge werden aus dem Profil vorbelegt. Das Tool zeigt live, wie viele Stück aus dem Lager kommen und wie viele bestellt werden müssen. Beim Abschliessen wird der Lagerbestand reduziert, die Ausgabe beim Mitarbeiter eingetragen und eine Bestellnummer (AK-Jahr-Nummer) vergeben.</p>
   <h3>PDF und E-Mail</h3><ul><li><b>Bestellung (PDF)</b>: Liste der zu bestellenden Artikel für den Lieferanten.</li><li><b>Ausgabeliste (PDF)</b>: pro Mitarbeiter mit Unterschriftsfeld.</li><li><b>Mail</b>: öffnet eine .eml-Datei mit PDF-Anhang im Standard-Mailprogramm (Outlook). Die Mail wird nicht automatisch versendet.</li></ul>
   <h3>Lieferungen</h3><p>Wenn die Ware eintrifft: Bestellung öffnen → „Lieferung erfassen“. Mengen werden ins Lager gebucht – oder mit „Direkt ausgeben“ sofort beim Mitarbeiter eingetragen. Teillieferungen sind möglich.</p>
@@ -790,7 +809,7 @@ document.addEventListener('click', async e => {
     case 'art-del': deleteArtikel(id); return;
     case 'art-react': { const a = ARTIKEL(id); a.aktiv = true; commit('Artikel reaktiviert', a.name); closeModal(); render(); toast('Artikel reaktiviert'); return; }
     case 'art-aktiv': { const b = e.target.closest('button[data-v]'); if (b) { UI.artAktiv = b.dataset.v; render(); } return; }
-    case 'gr-reset': if (await confirmDialog('Grössen zurücksetzen', `<p>Die hinterlegten Grössen von <b>allen Mitarbeitern</b> werden entfernt (${S.mitarbeiter.reduce((s, m) => s + Object.keys(m.groessen || {}).length, 0)} Einträge).</p><p>Damit werden Bedarf und Fehlmengen auf 0 gesetzt. Mitarbeiter, Lager und Bestellungen bleiben unverändert. Die Änderungen werden in der Grössenhistorie festgehalten.</p>`, 'Alle Grössen löschen', true)) { let n = 0; S.mitarbeiter.forEach(m => { Object.entries(m.groessen || {}).forEach(([aid, v]) => { addHistorie(m, aid, groessenText(v.g, v.l), 'zurückgesetzt'); n++; }); m.groessen = {}; }); commit('Mitarbeitergrössen zurückgesetzt', n + ' Einträge entfernt – Bedarf 0'); render(); toast(n + ' Grössen entfernt'); } return;
+    case 'gr-reset': if (await confirm2('Alle Grössen auf 0 setzen?', `<p>Wenn Sie jetzt fortfahren, passiert Folgendes:</p><ul class="folgen"><li><b>Entfernt:</b> die hinterlegten Grössen von ${S.mitarbeiter.filter(m => Object.keys(m.groessen || {}).length).length} Mitarbeitern (${S.mitarbeiter.reduce((s, m) => s + Object.keys(m.groessen || {}).length, 0)} Einträge). Jeder Mitarbeiter muss danach wieder eine Grösse bekommen.</li><li><b>Folge:</b> Bedarf und Fehlmengen werden 0. Unter „Grössenhistorie“ wird pro Eintrag „zurückgesetzt“ vermerkt.</li><li><b>Bleibt erhalten:</b> Mitarbeiter, Lagerbestand, Bestellungen und Ausgaben.</li><li>In der Excel-Datei wird die Änderung erst mit „Speichern“ geschrieben.</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Die Grössen von ${S.mitarbeiter.reduce((s, m) => s + Object.keys(m.groessen || {}).length, 0)} Einträgen werden jetzt gelöscht.</b></p><p>Danach sind sie weg und müssen bei allen Mitarbeitern neu erfasst werden.</p>`, 'Ja, alle Grössen löschen')) { let n = 0; S.mitarbeiter.forEach(m => { Object.entries(m.groessen || {}).forEach(([aid, v]) => { addHistorie(m, aid, groessenText(v.g, v.l), 'zurückgesetzt'); n++; }); m.groessen = {}; }); commit('Mitarbeitergrössen zurückgesetzt', n + ' Einträge entfernt – Bedarf 0'); render(); toast(n + ' Grössen entfernt'); } return;
     case 'art-edit': openArtForm(id); return;
     case 'art-save': saveArtForm(id); return;
     case 'mv-save': saveMove(); return;
@@ -815,10 +834,10 @@ document.addEventListener('click', async e => {
     case 'db-saveas': saveAs(); return;
     case 'db-download': { const buf = await exportWorkbookWithOrg(S); downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank_' + today() + '.xlsx'); toast('Excel-Datei heruntergeladen'); return; }
     case 'db-new': if (await confirmDialog('Neue Datenbank', 'Die aktuelle Datensicherung im Browser wird durch die Startdaten ersetzt. Eine bereits gespeicherte Excel-Datei bleibt unverändert. Fortfahren?', 'Erstellen')) { S = freshStartState(); fileHandle = null; await idbSet('file', null); commit(); go('daten'); } return;
-    case 'db-reset': if (await confirmDialog('Zurücksetzen', 'Alle Mitarbeiter, Lagerbestände, Ausgaben und Bestellungen werden durch die Startdaten ersetzt. Das ist nicht rückgängig zu machen.', 'Zurücksetzen', true)) { S = freshStartState(); commit('Auf Startdaten zurückgesetzt'); render(); toast('Auf Startdaten zurückgesetzt'); } return;
+    case 'db-reset': if (await confirm2('Auf Startdaten zurücksetzen?', `<p>Wenn Sie jetzt zurücksetzen, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> alle ${S.mitarbeiter.length} Mitarbeiter mit ihren Grössen, ${S.lager.length} Lagerpositionen (${S.lager.reduce((a, l) => a + (l.bestand || 0), 0)} Stk), ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, ${S.groessenhistorie.length} Einträge Grössenhistorie und das Protokoll.</li><li><b>Neu geladen:</b> die ${START_DATA.artikel.length} Standardartikel (selbst angelegte Artikel gehen verloren), Lager alles 0 Stk, die Startliste Tierpflege mit ${START_DATA.mitarbeiter.length} Mitarbeitern (ohne Grössen) sowie die Standard-Texte für Betreff, Mail und Empfänger.</li><li><b>Nicht betroffen:</b> Ihre Excel-Datei auf dem PC bleibt unverändert, bis Sie „Speichern“ wählen – dann wird sie überschrieben.</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Alle aktuellen Daten werden endgültig durch die Startdaten ersetzt.</b></p><p>Ohne vorherige Excel-Sicherung können Mitarbeiter, Grössen und Bestellungen nicht wiederhergestellt werden.</p>`, 'Ja, auf Startdaten zurücksetzen')) { S = freshStartState(); commit('Auf Startdaten zurückgesetzt'); render(); toast('Auf Startdaten zurückgesetzt'); } return;
     case 'upd-check': await runUpdCheck(true); return;
     case 'upd-install': await updInstall(); return;
-    case 'db-wipe': if (await confirmDialog('Alles löschen', 'Sämtliche Daten im Browser werden gelöscht. Eine Excel-Sicherung bleibt erhalten.', 'Alles löschen', true)) { localStorage.removeItem(LS_KEY); fileHandle = null; await idbSet('file', null); S = null; render(); } return;
+    case 'db-wipe': if (await confirm2('Alles löschen?', `<p>Wenn Sie jetzt fortfahren, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> sämtliche Daten im Browser – ${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.lager.length} Lagerpositionen, ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, Historie und Protokoll.</li><li><b>Getrennt:</b> die Verbindung zur Excel-Datei. Die Excel-Datei selbst bleibt auf dem PC erhalten und kann später wieder geöffnet werden.</li><li><b>Danach:</b> Das Tool zeigt wieder den Startbildschirm („Neue Datenbank“ oder „Bestehende Excel öffnen“).</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Die Daten im Browser werden jetzt endgültig gelöscht.</b></p><p>Ohne die Excel-Datei sind sie nicht wiederherstellbar.</p>`, 'Ja, alles löschen')) { localStorage.removeItem(LS_KEY); fileHandle = null; await idbSet('file', null); S = null; render(); } return;
     case 'org-save': S.meta.org.empfaenger = $('#oEmp').value.trim(); S.meta.org.betreff = $('#oBet').value; S.meta.org.mailtext = $('#oText').value; commit('E-Mail-Vorlage geändert'); toast('Vorlage gespeichert'); return;
     case 'save-top': saveDatabase(); return;
   }
@@ -853,7 +872,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
   S = loadLocal();
   if (window.showOpenFilePicker) {
     const h = await idbGet('file');
-    if (h) { fileHandle = h; try { const p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') { await loadHandle(h, false); } } catch (err) { } }
+    if (h) { fileHandle = h; try { const p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') { await loadHandle(h, false, false); } } catch (err) { } }
   }
   render();
   mindestMeldung();

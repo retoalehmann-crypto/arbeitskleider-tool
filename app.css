@@ -330,3 +330,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tbl tr.grp{cursor:pointer}
 .gchev{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:6px}
 .gchev svg{display:block}
+
+/* Folgen-Liste in Bestätigungsdialogen */
+.modal ul.folgen { margin: 6px 0 4px; padding-left: 20px; }
+.modal ul.folgen li { margin: 3px 0; line-height: 1.45; }

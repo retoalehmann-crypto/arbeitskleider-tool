@@ -1,3 +1,9 @@
+## 1.0.6
+- Mindestbestand: Bereits bestellte Stück erscheinen in der Lagerliste als «bestellt» statt als Fehlmenge. «Fehlende nachbestellen» schlägt sie nicht mehr vor, es kann nichts doppelt bestellt werden.
+- Excel: Wurde die Excel-Datei in Excel neu gespeichert, verschoben oder umbenannt, meldet das Tool dies jetzt auf Deutsch und öffnet direkt die Dateiauswahl. «Datenbank öffnen» und «Neu einlesen» funktionieren danach sofort wieder.
+- Alle Fehlermeldungen beim Laden und Speichern der Excel-Datei sind jetzt auf Deutsch.
+- «Auf Startdaten zurücksetzen», «Alles löschen» und «Alle Grössen auf 0 setzen» fragen jetzt zweimal nach und beschreiben vorher genau, was passiert.
+
 ## 1.0.5
 - Lager: Fehlmenge und Warnung nur noch, wenn ein Mindestbestand festgelegt ist und dieser nicht erreicht wird. Grössen ohne Mindestbestand zeigen keine Fehlmenge mehr, auch wenn nichts an Lager ist.
 - Startseite: Die Kachel heisst neu «Bedarf über Lager» (Hinweis für Bestellungen) statt «Fehlmengen (Bedarf)».

@@ -3,7 +3,7 @@
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.5', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.6', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -302,6 +302,21 @@ async function exportWorkbookWithOrg(s) {
 }
 
 /* Datei-Zugriff */
+function handleTot(e) { return ['NotFoundError', 'NotAllowedError', 'NotReadableError', 'SecurityError', 'InvalidStateError'].includes(String((e || {}).name || '')); }
+async function forgetHandle() { fileHandle = null; try { await idbSet('file', null); } catch (e) { } }
+function fehlerText(e, datei) {
+  e = e || {}; const n = String(e.name || ''), m = String(e.message || '');
+  const d = datei ? 'Die Excel-Datei «' + datei + '»' : 'Die Excel-Datei';
+  if (n === 'AbortError') return '';
+  if (n === 'NotFoundError') return d + ' wurde nicht gefunden. Sie wurde vermutlich in Excel neu gespeichert, verschoben oder umbenannt.';
+  if (n === 'NotAllowedError' || n === 'SecurityError') return 'Der Zugriff auf die Datei wurde nicht erlaubt. Bitte bestätigen Sie die Abfrage des Browsers mit „Zulassen“.';
+  if (n === 'NotReadableError') return d + ' kann nicht gelesen werden. Ist sie gerade in Excel geöffnet? Bitte schliessen Sie die Datei in Excel und versuchen Sie es erneut.';
+  if (n === 'InvalidStateError') return d + ' ist nicht mehr verfügbar. Bitte wählen Sie die Datei neu aus.';
+  if (n === 'QuotaExceededError' || n === 'NS_ERROR_DOM_QUOTA_REACHED') return 'Der Speicher des Browsers ist voll. Bitte leeren Sie den Download-Ordner und versuchen Sie es erneut.';
+  if (/zip|end of data|corrupt|undefined is not a function|Cannot read propert|Invalid/i.test(m)) return 'Die Datei ist keine gültige Excel-Datei (xlsx) oder sie ist beschädigt.';
+  if (/[äöüÄÖÜ]|Bitte|Datei|Datenbank|Zugriff|fehl|nicht|GitHub|Update|Version/i.test(m)) return m;
+  return 'Unerwarteter Fehler beim Zugriff auf die Datei. Bitte versuchen Sie es erneut oder wählen Sie die Datei neu aus.';
+}
 async function writeToHandle(buf) {
   if (!fileHandle) return false;
   let perm = await fileHandle.queryPermission({ mode: 'readwrite' });
@@ -313,10 +328,10 @@ async function saveDatabase() {
   const buf = await exportWorkbookWithOrg(S);
   if (fileHandle) {
     try { await writeToHandle(buf); setDirty(false); log('In Excel gespeichert', fileHandle.name); persistLocal(); toast('Datenbank gespeichert: ' + fileHandle.name); return; }
-    catch (e) { console.warn(e); toast(e.message || 'Speichern fehlgeschlagen', 'err'); }
+    catch (e) { console.warn(e); const tot = handleTot(e), nm = fileHandle && fileHandle.name; if (tot) await forgetHandle(); toast(fehlerText(e, nm), 'err'); }
   }
   downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank.xlsx');
-  setDirty(false); persistLocal(); toast('Datenbank als Datei heruntergeladen (Firefox-Modus). Legen Sie sie auf dem PC ab.');
+  setDirty(false); persistLocal(); if (typeof render === 'function') render(); toast(fileHandle ? 'Zusätzlich als Sicherung heruntergeladen: Arbeitskleider-Datenbank.xlsx' : 'Datenbank als Datei heruntergeladen (Firefox-Modus). Legen Sie sie auf dem PC ab.');
 }
 function downloadBlob(blob, name) { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 500); }
 async function applyLoadedState(st, source) { S = st; persistLocal(); setDirty(false); if (typeof onStateLoaded === 'function') onStateLoaded(source); }
