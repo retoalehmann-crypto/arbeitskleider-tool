@@ -3,7 +3,7 @@
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.6', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.7', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -25,6 +25,17 @@ const maName = m => m ? (m.nachname + ' ' + m.vorname).trim() : '';
 
 function artikelGroessen(a) { return String(a.groessen || '').split(',').map(s => normSize(s.trim())).filter(Boolean); }
 function hasLaenge(a) { return a && a.typ === 'hose'; }
+/* Artikel ohne Länge: Längenangaben in Lager, Mindestbeständen und Mitarbeitergrössen zusammenführen */
+function normalisiereLaengen(s) {
+  (s.artikel || []).forEach(a => {
+    ensureMindest(a); if (hasLaenge(a)) return;
+    const rows = s.lager.filter(l => l.aid === a.id && l.l);
+    rows.forEach(l => { const t = s.lager.find(x => x !== l && x.aid === a.id && x.g === l.g && !x.l); if (t) { t.bestand = (t.bestand || 0) + (l.bestand || 0); l.__weg = 1; } else l.l = ''; });
+    s.lager = s.lager.filter(l => !l.__weg);
+    const m = {}; Object.entries(a.mindest).forEach(([k, n]) => { const k2 = mindestKey(k.split('|')[0], ''); m[k2] = (m[k2] || 0) + n; }); a.mindest = m;
+    (s.mitarbeiter || []).forEach(ma => { Object.values(ma.groessen || {}).forEach(v => { if (v && v.l) v.l = ''; }); });
+  });
+}
 function typLabel(t) { return ({ textil: 'Textilgrösse', hose: 'Hose mit Länge', shorts: 'Hose/Shorts', latzhose: 'Latzhose', hut: 'Hut (cm)', einheit: 'Einheitsgrösse' })[t] || t; }
 
 function groesseSortIdx(a, g) { const l = artikelGroessen(a); const i = l.indexOf(g); return i >= 0 ? i : 999; }
@@ -71,7 +82,7 @@ function setMindest(a, g, l, n) { ensureMindest(a); const k = mindestKey(g, l), 
 function mindestEintraege(a) { ensureMindest(a); return Object.entries(a.mindest).map(([k, n]) => { const p = k.split('|'); return { g: p[0], l: p[1] || '', n }; }).sort((x, y) => variantCmp(a, x, y)); }
 function mindestSumme(a) { return mindestEintraege(a).reduce((s, x) => s + x.n, 0); }
 function mindestText(a) { return mindestEintraege(a).map(x => groessenText(x.g, x.l) + ': ' + x.n).join('; '); }
-function parseMindest(str, a) { const o = {}; String(str || '').split(/[;\n]+/).forEach(p => { const m = p.trim().match(/^(.+?)\s*:\s*(\d+)$/); if (!m) return; let g = m[1].trim(), l = ''; if (hasLaenge(a)) { const L = LAENGEN.slice().sort((x, y) => y.length - x.length).find(L => g.toLowerCase().endsWith(' ' + L.toLowerCase())); if (L) { l = L; g = g.slice(0, -(L.length + 1)).trim(); } } o[mindestKey(normSize(g), l)] = parseInt(m[2], 10); }); return o; }
+function parseMindest(str, a) { const o = {}; String(str || '').split(/[;\n]+/).forEach(p => { const m = p.trim().match(/^(.+?)\s*:\s*(\d+)$/); if (!m) return; let g = m[1].trim(), l = ''; const br = g.match(/^(.*)\s*\(([^)]+)\)\s*$/); if (br && LAENGEN.some(L => L.toLowerCase() === br[2].trim().toLowerCase())) { g = br[1].trim(); l = LAENGEN.find(L => L.toLowerCase() === br[2].trim().toLowerCase()); } if (!l && hasLaenge(a)) { const L = LAENGEN.slice().sort((x, y) => y.length - x.length).find(L => g.toLowerCase().endsWith(' ' + L.toLowerCase())); if (L) { l = L; g = g.slice(0, -(L.length + 1)).trim(); } } o[mindestKey(normSize(g), l)] = parseInt(m[2], 10); }); return o; }
 function lagerOffenBestellt(aid, g, l) { return S.positionen.filter(p => p.mid === LAGER_MID && p.aid === aid && p.g === g && (p.l || '') === (l || '') && ['offen', 'bestellt', 'teilweise geliefert'].includes(bestStatus(p.nr))).reduce((s, p) => s + Math.max(0, p.bestellt - p.geliefert), 0); }
 function mindestStatus() { /* Liste der Varianten unter Mindestbestand */
   const out = [];
@@ -117,6 +128,7 @@ function migrate(s) {
   s.zaehler = Object.assign(e.zaehler, s.zaehler || {});
   ['artikel', 'mitarbeiter', 'lager', 'ausgaben', 'bestellungen', 'positionen', 'groessenhistorie', 'protokoll'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
   s.artikel.forEach(ensureMindest);
+  normalisiereLaengen(s);
   return s;
 }
 function freshStartState() {
@@ -286,7 +298,7 @@ async function importWorkbook(buf) {
   const ov = wb.getWorksheet('Übersicht');
   if (ov) { ov.eachRow(row => { const k = String(cellVal(row.getCell(1).value)), v = String(cellVal(row.getCell(2).value)); if (k === 'Gelöschte Standardartikel') s.meta.geloescht = v.split(',').map(x => x.trim()).filter(Boolean); else if (k === 'Empfänger E-Mail') s.meta.org.empfaenger = v; if (k === 'Betreff-Vorlage') s.meta.org.betreff = v; if (k === 'Mailtext-Vorlage') s.meta.org.mailtext = v; }); }
   /* fehlende Artikel (neue Artikelcodes in alten DB-Dateien) ergänzen, endgültig gelöschte nicht */
-  START_DATA.artikel.forEach(a => { if (!(s.meta.geloescht || []).includes(a.id) && !s.artikel.find(x => x.id === a.id)) s.artikel.push({ ...a, aktiv: true }); });
+  START_DATA.artikel.forEach(a => { const x = s.artikel.find(y => y.id === a.id); if (!x) { if (!(s.meta.geloescht || []).includes(a.id)) s.artikel.push({ ...a, aktiv: true }); } else if (x.typ === 'hose' && a.typ && a.typ !== 'hose') { x.typ = a.typ; if (a.groessen) x.groessen = a.groessen; } });
   s.zaehler.mitarbeiter = s.mitarbeiter.reduce((a, m) => Math.max(a, parseInt(String(m.id).replace(/\D/g, ''), 10) || 0), 0);
   s.zaehler.bestellung = s.bestellungen.reduce((a, b) => Math.max(a, parseInt(String(b.nr).split('-').pop(), 10) || 0), 0);
   return migrate(s);

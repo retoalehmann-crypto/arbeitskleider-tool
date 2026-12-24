@@ -413,7 +413,7 @@ function saveNachbestellen() {
 
 function artFormHtml(a) {
   a = a || { typ: 'textil', aktiv: true, groessen: TEXTIL.join(',') };
-  const typOpts = [['textil', 'Textilgrössen (XS–4XL)'], ['hose', 'Hose mit Grösse + Länge'], ['shorts', 'Shorts (44–62)'], ['latzhose', 'Latzhose (46–58)'], ['hut', 'Hut (cm)'], ['einheit', 'Einheitsgrösse']];
+  const typOpts = [['textil', 'Textilgrössen (XS–4XL)'], ['hose', 'Hose mit Grösse + Länge'], ['shorts', 'Shorts (44–62)'], ['hoseS', 'Hose ohne Länge (44–62)'], ['latzhose', 'Latzhose (46–58)'], ['hut', 'Hut (cm)'], ['einheit', 'Einheitsgrösse']];
   return `<div class="form-grid">
    <div class="field full"><label>Artikelname *</label><input type="text" id="aName" value="${esc(a.name || '')}"></div>
    <div class="field"><label>Artikelcode</label><input type="text" id="aCode" value="${esc(a.code || '')}"></div>
@@ -430,7 +430,7 @@ function saveArtForm(id) {
   if (!a) { let n = 1; while (ARTIKEL('A-' + pad(n))) n++; a = { id: 'A-' + pad(n) }; S.artikel.push(a); }
   Object.assign(a, { name, code: $('#aCode').value.trim(), kategorie: $('#aKat').value.trim(), schnitt: $('#aSchnitt').value, typ: $('#aTyp').value, groessen: $('#aGroessen').value.split(',').map(s => normSize(s.trim())).filter(Boolean).join(','), aktiv: $('#aAktiv').checked });
   S.meta.geloescht = (S.meta.geloescht || []).filter(x => x !== a.id);
-  commit(id ? 'Artikel geändert' : 'Artikel angelegt', name); closeModal(); toast('Artikel gespeichert'); render();
+  normalisiereLaengen(S); commit(id ? 'Artikel geändert' : 'Artikel angelegt', name); closeModal(); toast('Artikel gespeichert'); render();
 }
 function moveFormHtml(preset, mode) {
   const arts = S.artikel.filter(a => a.aktiv !== false);

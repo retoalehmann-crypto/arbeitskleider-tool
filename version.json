@@ -1,12 +1,11 @@
 {
-  "version": "1.0.6",
+  "version": "1.0.7",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "d32c14af16dd0303761f66dc248856b363d3be93209b4b671e4cb56c95305da5",
+  "sha256": "7bf422d3b32d82084e1b9ae7098299bdfe681af2b8ed4b212e398cb247966494",
   "notizen": [
-    "Mindestbestand: Bereits bestellte Stück erscheinen in der Lagerliste als «bestellt» statt als Fehlmenge. «Fehlende nachbestellen» schlägt sie nicht mehr vor, es kann nichts doppelt bestellt werden.",
-    "Excel: Wurde die Excel-Datei in Excel neu gespeichert, verschoben oder umbenannt, meldet das Tool dies jetzt auf Deutsch und öffnet direkt die Dateiauswahl. «Datenbank öffnen» und «Neu einlesen» funktionieren danach sofort wieder.",
-    "Alle Fehlermeldungen beim Laden und Speichern der Excel-Datei sind jetzt auf Deutsch.",
-    "«Auf Startdaten zurücksetzen», «Alles löschen» und «Alle Grössen auf 0 setzen» fragen jetzt zweimal nach und beschreiben vorher genau, was passiert."
+    "Artikel: «AllroundWork. Stretchhose» hat jetzt nur noch eine Grösse (44–62, Inch-Grössen) ohne Länge, wie die Shorts. Kurz / Standard / Lang entfällt.",
+    "Bestehende Längenangaben der Stretchhose werden beim Laden automatisch zusammengeführt: Lagerbestand je Grösse wird summiert, Mindestbestände zusammengezählt, bei Mitarbeitern wird nur noch die Grösse gespeichert.",
+    "Artikel-Formular: neuer Grössentyp «Hose ohne Länge (44–62)»."
   ]
 }

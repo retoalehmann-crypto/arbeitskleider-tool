@@ -1,3 +1,8 @@
+## 1.0.7
+- Artikel: «AllroundWork. Stretchhose» hat jetzt nur noch eine Grösse (44–62, Inch-Grössen) ohne Länge, wie die Shorts. Kurz / Standard / Lang entfällt.
+- Bestehende Längenangaben der Stretchhose werden beim Laden automatisch zusammengeführt: Lagerbestand je Grösse wird summiert, Mindestbestände zusammengezählt, bei Mitarbeitern wird nur noch die Grösse gespeichert.
+- Artikel-Formular: neuer Grössentyp «Hose ohne Länge (44–62)».
+
 ## 1.0.6
 - Mindestbestand: Bereits bestellte Stück erscheinen in der Lagerliste als «bestellt» statt als Fehlmenge. «Fehlende nachbestellen» schlägt sie nicht mehr vor, es kann nichts doppelt bestellt werden.
 - Excel: Wurde die Excel-Datei in Excel neu gespeichert, verschoben oder umbenannt, meldet das Tool dies jetzt auf Deutsch und öffnet direkt die Dateiauswahl. «Datenbank öffnen» und «Neu einlesen» funktionieren danach sofort wieder.
