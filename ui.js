@@ -3,6 +3,7 @@
 const ICON = {
   dash: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
   box: '<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>',
   cart: '<circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/>',
   list: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
@@ -38,7 +39,7 @@ const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail
 const STATUS_BADGE = { offen: 'warn', erledigt: 'ok', bestellt: 'petrol', 'teilweise geliefert': 'warn', geliefert: 'ok', storniert: 'grey' };
 
 let route = { view: 'dashboard', param: null };
-const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', maAlle: false, lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true, statJahr: '', statBasis: 'auto' };
+const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', maAlle: false, lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', wer: 'ma', addMenge: 1, addVermerk: '', nurProfil: true, statJahr: '', statBasis: 'auto' };
 
 /* ---------- Grundgerüst ---------- */
 function toast(msg, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3600); }
@@ -64,12 +65,13 @@ function updateSaveState() {
   const t = $('#saveState'); if (t) t.innerHTML = dirty ? `<span class="dot warn"></span> Änderungen nicht in Excel gespeichert` : `<span class="dot ok"></span> ${fileHandle ? 'Mit Excel-Datei verbunden' : 'Im Browser gesichert'}`;
   const sb = $('#dbState');
   if (sb) {
-    sb.innerHTML = `<span class="dot ${fileHandle ? (dirty ? 'warn' : 'ok') : 'bad'}"></span><span class="name">${esc(fileHandle ? fileHandle.name : 'Keine Excel-Datei')}</span>`;
-    sb.title = fileHandle ? 'Speicherort: ' + speicherortText() + ' – klicken für Details' : 'Noch keine Excel-Datei verbunden – klicken für Details';
+    const ok = fileHandle || (ordnerPickerOk() && dirHandle);
+    sb.innerHTML = `<span class="dot ${ok ? (dirty ? 'warn' : 'ok') : 'bad'}"></span><span class="name">${esc(fileHandle ? fileHandle.name : 'Keine Excel-Datei')}</span>`;
+    sb.title = (fileHandle ? 'Speicherort: ' + speicherortText() : (ordnerPickerOk() ? 'Noch nicht mit dem Tool-Ordner verbunden' : 'Noch keine Excel-Datei verbunden')) + ' – klicken für Details';
     if (S) { sb.setAttribute('data-act', 'nav'); sb.setAttribute('data-v', 'daten'); } else { sb.removeAttribute('data-act'); sb.removeAttribute('data-v'); }
   }
 }
-function speicherortText() { const o = S && S.meta && S.meta.org && S.meta.org.speicherort; return (o || '').trim() || '(Ordner nicht eingetragen)'; }
+function speicherortText() { const tp = toolPfad(); if (tp.ordner) return tp.ordner; const o = S && S.meta && S.meta.org && S.meta.org.speicherort; return (o || '').trim() || '(Ordner nicht eingetragen)'; }
 function kbText(n) { return n < 1024 ? n + ' Byte' : (n < 1024 * 1024 ? Math.round(n / 1024) + ' KB' : (Math.round(n / 1024 / 102.4) / 10).toString().replace('.', ',') + ' MB'); }
 function dtText(ms) { const d = new Date(ms); return d.toLocaleDateString('de-CH') + ', ' + d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }); }
 function onStateLoaded(source) { closeModal(); route = { view: route.view || 'dashboard', param: route.param }; render(); if (source) toast(source); mindestMeldung(); }
@@ -90,11 +92,16 @@ function render() {
   const sameView = rk === lastRenderKey; lastRenderKey = rk;
   const st = c.scrollTop, sl = c.scrollLeft;
   const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, bestellungen: viewBestellungen, statistik: viewStatistik, daten: viewDaten, hilfe: viewHilfe };
-  c.innerHTML = (fns[route.view] || viewDashboard)() || '';
+  c.innerHTML = ordnerBanner() + ((fns[route.view] || viewDashboard)() || '');
   /* Gleiche Ansicht neu gezeichnet (z. B. Lager +/−): Scrollposition beibehalten, sonst nach oben */
   if (sameView) { c.scrollTop = st; c.scrollLeft = sl; } else c.scrollTop = 0;
   updateSaveState();
   if (route.view === 'bestellen') calcAdd();
+}
+/* Hinweis, wenn der Tool-Ordner (mit der Excel-Datei) noch nicht verbunden ist */
+function ordnerBanner() {
+  if (!ordnerPickerOk() || dirHandle || route.view === 'daten') return '';
+  return `<div class="info mb1" id="ordBanner" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px">Die Excel-Datenbank liegt im <b>gleichen Ordner wie das Tool</b>. Damit das Tool sie öffnet und dorthin speichert, den Tool-Ordner einmal auswählen – der Browser fragt bei jedem Start nach dem Zugriff.</div><button class="btn primary sm" data-act="db-folder">${ic('folder', 'width="15"')} Ordner verbinden</button></div>`;
 }
 function welcomeHtml() {
   return `<div class="welcome">
@@ -102,7 +109,7 @@ function welcomeHtml() {
   <div class="mt1" style="font-size:18px;color:#495057">Arbeitskleider Tierpflege</div>
   <p>Alle Daten (Mitarbeiter, Artikel, Grössen, Lager, Bestellungen und Statistik) liegen ausschliesslich in Ihrer Excel-Datei auf diesem PC. Im Tool selbst sind keine Personen- oder Artikeldaten hinterlegt.</p>
   <div class="opts">
-   <div class="opt" data-act="welcome-open"><div class="ic">${ic('open')}</div><h3>Bestehende Excel-Datei öffnen</h3><p>Wählt eine mit diesem Tool erstellte Arbeitskleider-Datenbank (.xlsx) aus. Sie wird als Datenbank verbunden.</p></div>
+   ${ordnerPickerOk() ? `<div class="opt" data-act="welcome-folder"><div class="ic">${ic('folder')}</div><h3>Ordner mit dem Tool verbinden</h3><p>Wählen Sie den Ordner, in dem dieses Tool liegt. Das Tool öffnet die Arbeitskleider-Datenbank darin automatisch und speichert immer in diesen Ordner.</p></div>` : `<div class="opt" data-act="welcome-open"><div class="ic">${ic('open')}</div><h3>Bestehende Excel-Datei öffnen</h3><p>Wählt eine mit diesem Tool erstellte Arbeitskleider-Datenbank (.xlsx) aus. Sie wird als Datenbank verbunden.</p></div>`}
    <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Leere Datenbank anlegen</h3><p>Startet mit einer leeren Datenbank ohne Mitarbeiter und Artikel. Ideal für einen Neuaufbau.</p></div>
   </div>
   <p class="small mt2">Empfohlen: Edge oder Chrome verwenden – damit kann das Tool direkt in dieselbe Datei zurückspeichern.</p></div>`;
@@ -601,83 +608,113 @@ async function deleteArtikel(aid) {
 /* ---------- Bestellen ---------- */
 function cartCalc() {
   const avail = {};
-  return UI.cart.map(c => { const k = lagerKey(c.aid, c.g, c.l); const best = lagerBestand(c.aid, c.g, c.l); const used = avail[k] || 0; const frei = Math.max(0, best - used); const aus = Math.min(c.menge, frei); avail[k] = used + aus; return { ...c, bestand: best, frei, ausLager: aus, zuBestellen: c.menge - aus }; });
+  return UI.cart.map(c => { const k = lagerKey(c.aid, c.g, c.l); const best = lagerBestand(c.aid, c.g, c.l); if (c.lager) return { ...c, bestand: best, frei: 0, ausLager: 0, zuBestellen: c.menge }; const used = avail[k] || 0; const frei = Math.max(0, best - used); const aus = Math.min(c.menge, frei); avail[k] = used + aus; return { ...c, bestand: best, frei, ausLager: aus, zuBestellen: c.menge - aus }; });
 }
-function viewBestellen() {
+function profilGroesse(m, a) { /* Grösse aus dem Mitarbeiterprofil, falls im Artikel vorhanden */
+  const pv = m && a && m.groessen && m.groessen[a.id]; if (!pv || !pv.g) return '';
+  const gs = artikelGroessen(a); const n = normSize(pv.g);
+  return gs.find(x => normSize(x) === n) || gs.find(x => String(x).toLowerCase() === String(pv.g).trim().toLowerCase()) || '';
+}
+function bestellArtikel() { /* Auswahl im Bestellformular (Mitarbeiter oder Lager) */
   const akt = S.mitarbeiter.filter(m => m.status === 'aktiv').sort((x, y) => maName(x).localeCompare(maName(y), 'de'));
+  if (UI.wer !== 'ma' && UI.wer !== 'lager') UI.wer = 'ma';
   if (!UI.addMa && akt.length) UI.addMa = route.param && MA(route.param) ? route.param : akt[0].id;
   const m = MA(UI.addMa) || akt[0];
-  const arts = S.artikel.filter(a => a.aktiv !== false).filter(a => !UI.nurProfil || (m && m.groessen[a.id]));
+  const arts = S.artikel.filter(a => a.aktiv !== false).filter(a => UI.wer === 'lager' || !UI.nurProfil || (m && m.groessen[a.id]));
   const a = ARTIKEL(UI.addArt) && arts.find(x => x.id === UI.addArt) ? ARTIKEL(UI.addArt) : arts[0];
   if (a && UI.addArt !== a.id) { UI.addArt = a.id; UI.addG = ''; }
-  if (a && hasLaenge(a) && !UI.addL) { const pv = m && m.groessen[a.id]; UI.addL = (pv && pv.l) || 'Standard'; }
-  if (a && !hasLaenge(a)) UI.addL = '';
+  if (a && UI.wer === 'ma' && !profilGroesse(m, a)) UI.addG = '';
+  else if (a && UI.wer === 'ma' && !UI.addG) UI.addG = profilGroesse(m, a);
+  if (a && UI.addG && !artikelGroessen(a).includes(UI.addG)) UI.addG = '';
+  UI.addL = '';
+  return { akt, m, arts, a };
+}
+function viewBestellen() {
+  const { akt, m, arts, a } = bestellArtikel();
+  const werL = UI.wer === 'lager';
   const calc = cartCalc();
-  const pos = calc.map((c, i) => { const ar = ARTIKEL(c.aid) || {}; return `<tr><td class="bold">${esc(c.name)}</td><td>${esc(ar.name || c.aid)}<div class="small muted">${esc(ar.code || '')}</div></td><td><span class="chip">${esc(groessenText(c.g, c.l))}</span></td><td class="num">${c.menge}</td><td class="num">${c.bestand}</td><td class="num ${c.ausLager ? 'bold' : 'muted'}">${c.ausLager}</td><td class="num ${c.zuBestellen ? 'low' : 'muted'}">${c.zuBestellen}</td><td class="actions"><button class="btn sm icon ghost" data-act="cart-del" data-i="${i}" title="Entfernen">${ic('x')}</button></td></tr>`; }).join('');
+  const pos = calc.map((c, i) => { const ar = ARTIKEL(c.aid) || {}; return `<tr><td class="bold">${c.lager ? '<span class="badge petrol">Lager</span>' : esc(c.name)}</td><td>${esc(ar.name || c.aid)}<div class="small muted">${esc(ar.code || '')}</div></td><td><span class="chip">${esc(groessenText(c.g, c.l))}</span></td><td class="num">${c.menge}</td><td class="num">${c.bestand}</td><td class="num ${c.ausLager ? 'bold' : 'muted'}">${c.ausLager}</td><td class="num ${c.zuBestellen ? 'low' : 'muted'}">${c.zuBestellen}</td><td class="actions"><button class="btn sm icon ghost" data-act="cart-del" data-i="${i}" title="Entfernen">${ic('x')}</button></td></tr>`; }).join('');
   const agg = {}; calc.forEach(c => { const k = lagerKey(c.aid, c.g, c.l); agg[k] = agg[k] || { aid: c.aid, g: c.g, l: c.l, menge: 0, aus: 0, best: 0 }; agg[k].menge += c.menge; agg[k].aus += c.ausLager; agg[k].best += c.zuBestellen; });
   const aggRows = Object.values(agg).map(x => { const ar = ARTIKEL(x.aid) || {}; return `<tr><td>${esc(ar.name || x.aid)}</td><td><span class="chip">${esc(groessenText(x.g, x.l))}</span></td><td class="num">${x.menge}</td><td class="num">${x.aus}</td><td class="num ${x.best ? 'low' : ''}">${x.best}</td></tr>`; }).join('');
   const t = calc.reduce((s, c) => ({ m: s.m + c.menge, a: s.a + c.ausLager, b: s.b + c.zuBestellen }), { m: 0, a: 0, b: 0 });
   return `<div class="page"><div class="order-layout">
    <div class="card"><div class="card-h"><h2>${ic('plus', 'width="16"')} Position hinzufügen</h2></div><div class="card-b add-form">
-    <div class="field"><label>Mitarbeiter</label><select id="addMa" data-act="add-ma">${akt.map(x => `<option value="${x.id}" ${m && x.id === m.id ? 'selected' : ''}>${esc(maName(x))}${x.funktion !== 'Tierpflege' ? ' (' + esc(x.funktion) + ')' : ''}</option>`).join('')}</select></div>
-    <label class="check small"><input type="checkbox" id="nurProfil" data-act="add-nurprofil" ${UI.nurProfil ? 'checked' : ''}> Nur Artikel mit hinterlegter Grösse anzeigen</label>
+    <div class="field"><label>Bestellen für</label><div class="seg" data-act="best-wer"><button data-v="ma" class="${werL ? '' : 'on'}">Mitarbeiter</button><button data-v="lager" class="${werL ? 'on' : ''}">Lager</button></div></div>
+    ${werL ? `<p class="small muted" style="margin:0">Bestellung zur Auffüllung des Lagerbestands. Die Ware wird nach der Lieferung ins Lager gebucht und kann danach an Mitarbeiter ausgegeben werden.</p>`
+      : `<div class="field"><label>Mitarbeiter</label><select id="addMa" data-act="add-ma">${akt.map(x => `<option value="${x.id}" ${m && x.id === m.id ? 'selected' : ''}>${esc(maName(x))}${x.funktion !== 'Tierpflege' ? ' (' + esc(x.funktion) + ')' : ''}</option>`).join('') || '<option>Keine aktiven Mitarbeiter</option>'}</select></div>
+    <label class="check small"><input type="checkbox" id="nurProfil" data-act="add-nurprofil" ${UI.nurProfil ? 'checked' : ''}> Nur Artikel mit hinterlegter Grösse anzeigen</label>`}
     <div class="field"><label>Artikel</label><select id="addArt" data-act="add-art">${arts.map(x => `<option value="${x.id}" ${a && x.id === a.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') || '<option>Keine Artikel</option>'}</select></div>
-    <div class="form-grid" style="gap:10px"><div class="field"><label>Grösse</label><select id="addG" data-act="add-g">${a ? artikelGroessen(a).map(g => `<option ${UI.addG === g ? 'selected' : ''}>${esc(g)}</option>`).join('') : ''}</select></div>
-    <div class="field"><label>Länge ${a && hasLaenge(a) ? '' : ''}</label><select id="addL" data-act="add-l" ${a && hasLaenge(a) ? '' : 'disabled'}>${LAENGEN.map(l => `<option ${UI.addL === l ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
-    <div class="form-grid" style="gap:10px"><div class="field"><label>Menge</label><input type="number" id="addMenge" data-act="add-menge" min="1" value="${UI.addMenge || 1}"></div><div class="field"><label>Vermerk</label><input type="text" id="addVermerk" value="${esc(UI.addVermerk)}" placeholder="optional"></div></div>
+    <div class="form-grid" style="gap:10px"><div class="field"><label>Grösse</label><select id="addG" data-act="add-g"><option value="">Grösse wählen</option>${a ? artikelGroessen(a).map(g => `<option value="${esc(g)}" ${UI.addG === g ? 'selected' : ''}>${esc(g)}</option>`).join('') : ''}</select></div>
+    <div class="field"><label>Menge</label><input type="number" id="addMenge" data-act="add-menge" min="1" value="${UI.addMenge || 1}"></div></div>
+    <div class="field"><label>Vermerk</label><input type="text" id="addVermerk" value="${esc(UI.addVermerk)}" placeholder="optional"></div>
     <div class="calc" id="addCalc"><div><div class="l">Lager verfügbar</div><div class="v" id="cLager">–</div></div><div><div class="l">Aus Lager</div><div class="v ok" id="cAus">–</div></div><div><div class="l">Zu bestellen</div><div class="v warn" id="cBest">–</div></div></div>
     <div class="small muted" id="addProfil"></div>
-    <button class="btn primary" data-act="cart-add" ${akt.length ? '' : 'disabled'}>${ic('plus')} Position hinzufügen</button>
+    <button class="btn primary" data-act="cart-add" ${a ? '' : 'disabled'}>${ic('plus')} Position hinzufügen</button>
    </div></div>
    <div>
     <div class="card"><div class="card-h"><h2>Warenkorb</h2><div class="spacer"></div>${UI.cart.length ? `<button class="btn sm ghost" data-act="cart-clear">Warenkorb leeren</button>` : ''}</div>
      <div class="tbl-wrap">${UI.cart.length ? `<table class="tbl"><thead><tr><th>Mitarbeiter</th><th>Artikel</th><th>Grösse</th><th class="num">Menge</th><th class="num">Lager</th><th class="num">Aus Lager</th><th class="num">Zu bestellen</th><th></th></tr></thead><tbody>${pos}</tbody></table>` : `<div class="empty">Noch keine Positionen. Wählen Sie links Mitarbeiter und Artikel.</div>`}</div>
      <div class="card-b"><div class="summary"><div><div class="l">Stück total</div><div class="v">${t.m}</div></div><div><div class="l">Aus Lager</div><div class="v">${t.a}</div></div><div><div class="l">Zu bestellen</div><div class="v">${t.b}</div></div><div><div class="l">Positionen</div><div class="v">${UI.cart.length}</div></div></div>
       <div class="field"><label>Notiz zur Bestellung</label><input type="text" id="cartNotiz" value="${esc(UI.cartNotiz)}" placeholder="optional"></div>
-      <div class="row mt1"><div class="small muted" style="flex:1">Beim Abschliessen werden Artikel mit Lagerbestand sofort als Ausgabe an die Mitarbeiter gebucht.</div><button class="btn primary" data-act="cart-finish" ${UI.cart.length ? '' : 'disabled'}>${ic('check')} Bestellung abschliessen</button></div></div></div>
+      <div class="row mt1"><div class="small muted" style="flex:1">Beim Abschliessen werden Artikel mit Lagerbestand sofort als Ausgabe an die Mitarbeiter gebucht; für das Lager bestellte Artikel kommen nach der Lieferung ins Lager.</div><button class="btn primary" data-act="cart-finish" ${UI.cart.length ? '' : 'disabled'}>${ic('check')} Bestellung abschliessen</button></div></div></div>
     ${Object.keys(agg).length ? `<div class="card mt2"><div class="card-h"><h2>Zusammenfassung nach Artikel</h2><div class="spacer"></div><span class="small muted">Für die Bestellung an den Lieferanten</span></div><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artikel</th><th>Grösse</th><th class="num">Menge</th><th class="num">Aus Lager</th><th class="num">Zu bestellen</th></tr></thead><tbody>${aggRows}</tbody></table></div></div>` : ''}
    </div></div></div>`;
 }
 function calcAdd() {
   if (route.view !== 'bestellen') return;
+  const werL = UI.wer === 'lager';
   const m = MA(UI.addMa); const a = ARTIKEL(UI.addArt);
-  const g = $('#addG'), L = $('#addL'), mg = $('#addMenge');
-  if (g) UI.addG = g.value; if (L) UI.addL = L.value; if (mg) UI.addMenge = parseInt(mg.value || '1', 10);
+  const g = $('#addG'), mg = $('#addMenge');
+  if (g) UI.addG = g.value; if (mg) UI.addMenge = parseInt(mg.value || '1', 10);
   if (!a) return;
-  const used = cartCalc().filter(c => lagerKey(c.aid, c.g, c.l) === lagerKey(a.id, UI.addG, hasLaenge(a) ? UI.addL : '')).reduce((s, c) => s + c.ausLager, 0);
-  const best = lagerBestand(a.id, UI.addG, hasLaenge(a) ? UI.addL : '');
-  const frei = Math.max(0, best - used); const n = Math.max(1, UI.addMenge || 1);
-  $('#cLager').textContent = best; $('#cAus').textContent = Math.min(n, frei); $('#cBest').textContent = n - Math.min(n, frei);
-  const pv = m && m.groessen[a.id];
-  $('#addProfil').innerHTML = m ? (pv && pv.g ? `Hinterlegte Grösse von ${esc(maName(m))}: <b>${esc(groessenText(pv.g, pv.l))}</b>${pv.v ? ' · ' + esc(pv.v) : ''}${(normSize(pv.g) !== UI.addG || (hasLaenge(a) && pv.l && pv.l !== UI.addL)) ? ' <span class="badge warn">abweichend</span>' : ''}` : `<span class="badge warn">Keine Grösse für diesen Artikel hinterlegt</span>`) : '';
+  const n = Math.max(1, UI.addMenge || 1);
+  if (!UI.addG) { $('#cLager').textContent = '–'; $('#cAus').textContent = '–'; $('#cBest').textContent = '–'; }
+  else if (werL) { $('#cLager').textContent = lagerBestand(a.id, UI.addG, ''); $('#cAus').textContent = 0; $('#cBest').textContent = n; }
+  else {
+    const used = cartCalc().filter(c => !c.lager && lagerKey(c.aid, c.g, c.l) === lagerKey(a.id, UI.addG, '')).reduce((s, c) => s + c.ausLager, 0);
+    const best = lagerBestand(a.id, UI.addG, '');
+    const frei = Math.max(0, best - used);
+    $('#cLager').textContent = best; $('#cAus').textContent = Math.min(n, frei); $('#cBest').textContent = n - Math.min(n, frei);
+  }
+  if (werL) { $('#addProfil').innerHTML = UI.addG ? 'Die bestellten Stück kommen nach der Lieferung in den Lagerbestand.' : ''; return; }
+  const pv = m && m.groessen && m.groessen[a.id]; const pg = profilGroesse(m, a);
+  $('#addProfil').innerHTML = !m ? '' : (pv && pv.g ? `Hinterlegte Grösse von ${esc(maName(m))}: <b>${esc(pv.g)}</b>${pg ? '' : ' (nicht im Sortiment)'}${pv.v ? ' · ' + esc(pv.v) : ''}${UI.addG && normSize(pv.g) !== normSize(UI.addG) ? ' <span class="badge warn">abweichend</span>' : ''}` : `<span class="badge warn">Keine Grösse hinterlegt – bitte eine Grösse wählen</span>`);
 }
 function cartAdd() {
-  const m = MA(UI.addMa), a = ARTIKEL(UI.addArt); if (!m || !a) return;
+  const a = ARTIKEL(UI.addArt); if (!a) return;
+  if (!UI.addG) { toast('Bitte zuerst eine Grösse wählen', 'warn'); return; }
   const n = Math.max(1, parseInt(UI.addMenge || '1', 10));
-  UI.cart.push({ mid: m.id, name: maName(m), aid: a.id, g: UI.addG, l: hasLaenge(a) ? UI.addL : '', menge: n, vermerk: UI.addVermerk || '' });
+  if (UI.wer === 'lager') UI.cart.push({ mid: LAGER_MID, name: 'Lagerbestand', aid: a.id, g: UI.addG, l: '', menge: n, lager: true, vermerk: UI.addVermerk || '' });
+  else { const m = MA(UI.addMa); if (!m) return; UI.cart.push({ mid: m.id, name: maName(m), aid: a.id, g: UI.addG, l: '', menge: n, vermerk: UI.addVermerk || '' }); }
   UI.addVermerk = ''; UI.addMenge = 1; render(); toast('Position hinzugefügt');
 }
 async function cartFinish() {
   const calc = cartCalc(); if (!calc.length) return;
-  const t = calc.reduce((s, c) => ({ a: s.a + c.ausLager, b: s.b + c.zuBestellen }), { a: 0, b: 0 });
-  const ok = await confirmDialog('Bestellung abschliessen', `<p><b>${calc.length} Positionen</b>, total <b>${t.a + t.b} Stk</b>:</p><ul><li><b>${t.a} Stk</b> werden sofort aus dem Lager ausgegeben und im Bestellverlauf der Mitarbeiter eingetragen.</li><li><b>${t.b} Stk</b> werden beim Lieferanten bestellt (offene Bestellung).</li></ul><p class="small muted">Danach können Sie die Bestellung als PDF drucken und als E-Mail-Entwurf (.eml) mit PDF-Anhang öffnen.</p>`, 'Abschliessen');
+  const t = calc.reduce((s, c) => ({ a: s.a + c.ausLager, b: s.b + (c.lager ? 0 : c.zuBestellen), l: s.l + (c.lager ? c.zuBestellen : 0) }), { a: 0, b: 0, l: 0 });
+  const li = []; if (t.a) li.push(`<li><b>${t.a} Stk</b> werden sofort aus dem Lager ausgegeben und im Bestellverlauf der Mitarbeiter eingetragen.</li>`);
+  if (t.b) li.push(`<li><b>${t.b} Stk</b> für Mitarbeiter werden beim Lieferanten bestellt (offene Bestellung).</li>`);
+  if (t.l) li.push(`<li><b>${t.l} Stk</b> für das Lager werden beim Lieferanten bestellt und kommen nach der Lieferung in den Lagerbestand.</li>`);
+  const ok = await confirmDialog('Bestellung abschliessen', `<p><b>${calc.length} Positionen</b>, total <b>${t.a + t.b + t.l} Stk</b>:</p><ul>${li.join('')}</ul><p class="small muted">Danach können Sie die Bestellung als PDF drucken und als E-Mail-Entwurf (.eml) mit PDF-Anhang öffnen.</p>`, 'Abschliessen');
   if (!ok) return;
   const nr = nextBestellNr(); const datum = today();
   calc.forEach(c => {
     if (c.ausLager > 0) { const it = lagerItem(c.aid, c.g, c.l); it.bestand -= c.ausLager; S.ausgaben.push({ datum, mid: c.mid, name: c.name, aid: c.aid, g: c.g, l: c.l || '', menge: c.ausLager, quelle: 'lager', nr, bemerkung: c.vermerk || '' }); }
-    S.positionen.push({ nr, datum, mid: c.mid, name: c.name, aid: c.aid, g: c.g, l: c.l || '', menge: c.menge, ausLager: c.ausLager, bestellt: c.zuBestellen, geliefert: 0, ausgabeAm: c.ausLager > 0 ? datum : '', vermerk: c.vermerk || '' });
+    const pos = { nr, datum, mid: c.mid, name: c.name, aid: c.aid, g: c.g, l: c.l || '', menge: c.menge, ausLager: c.ausLager, bestellt: c.zuBestellen, geliefert: 0, ausgabeAm: c.ausLager > 0 ? datum : '', vermerk: c.vermerk || '' };
+    if (c.lager) pos.lager = true;
+    S.positionen.push(pos);
   });
-  const status = t.b === 0 ? 'erledigt' : 'offen';
-  S.bestellungen.push({ nr, datum, status, notiz: UI.cartNotiz || '', geliefertAm: '' });
-  commit('Bestellung erfasst', `${nr}: ${calc.length} Positionen, ${t.a} aus Lager, ${t.b} zu bestellen`);
+  const status = (t.b + t.l) === 0 ? 'erledigt' : 'offen';
+  const bst = { nr, datum, status, notiz: UI.cartNotiz || '', geliefertAm: '' }; if (t.l && !t.b) bst.lager = true;
+  S.bestellungen.push(bst);
+  commit('Bestellung erfasst', `${nr}: ${calc.length} Positionen, ${t.a} aus Lager, ${t.b + t.l} zu bestellen${t.l ? ' (' + t.l + ' Lager)' : ''}`);
   UI.cart = []; UI.cartNotiz = '';
   render(); showBestResult(nr);
 }
 function showBestResult(nr) {
   const b = S.bestellungen.find(x => x.nr === nr); const ps = S.positionen.filter(p => p.nr === nr);
   const toBest = ps.reduce((s, p) => s + p.bestellt, 0), aus = ps.reduce((s, p) => s + p.ausLager, 0);
-  if (ps.length && ps.every(p => p.mid === LAGER_MID)) {
-    openModal({ title: 'Lagerbestellung ' + nr + ' erfasst', body: `<div class="info"><b>${toBest} Stk</b> für ${ps.length} ${ps.length === 1 ? 'Artikel' : 'Artikel'} zur Auffüllung des Mindestbestands</div>
+  if (ps.length && ps.every(p => p.lager || p.mid === LAGER_MID)) {
+    openModal({ title: 'Lagerbestellung ' + nr + ' erfasst', body: `<div class="info"><b>${toBest} Stk</b> für ${ps.length} ${ps.length === 1 ? 'Artikel' : 'Artikel'} zur Auffüllung des Lagerbestands</div>
    <p class="mt1">So gehen Sie weiter vor:</p><ol><li><b>Bestellung an Lieferanten (PDF)</b> – drucken oder als .eml-Mail mit Anhang öffnen.</li><li>Sobald der Lieferant bestätigt: in der Bestellung „Als bestellt markieren“.</li><li>Nach der Lieferung: „Lieferung erfassen“ – die Ware kommt ins Lager.</li></ol><p class="small muted">Solange die Bestellung offen ist, wird sie bei „Fehlende nachbestellen“ berücksichtigt (keine Doppelbestellung).</p>`,
       footer: `<button class="btn" data-act="pdf-best" data-id="${nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')} Bestellung PDF</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button><button class="btn primary" data-act="best-open" data-id="${nr}">Zur Bestellung</button>` });
     return;
@@ -694,7 +731,7 @@ function viewBestellungen() {
   const sts = ['alle', 'offen', 'bestellt', 'teilweise geliefert', 'geliefert', 'erledigt'];
   return `<div class="page"><div class="toolbar"><div class="seg" data-act="best-q">${sts.map(s => `<button data-s="${s}" class="${UI.bestQ === s ? 'on' : ''}">${s === 'alle' ? 'Alle' : s.charAt(0).toUpperCase() + s.slice(1)}</button>`).join('')}</div><div class="spacer"></div><button class="btn primary" data-act="nav" data-v="bestellen">${ic('plus')} Neue Bestellung</button></div>
   <div class="card"><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nr.</th><th>Datum</th><th>Status</th><th class="num">Pos.</th><th class="num">Menge</th><th class="num">Aus Lager</th><th class="num">Offen zu liefern</th><th>Notiz</th><th></th></tr></thead><tbody>
-   ${list.map(b => { const ps = S.positionen.filter(p => p.nr === b.nr); const s = f => ps.reduce((a, p) => a + p[f], 0); const ausL = s('ausLager'), zuB = s('bestellt'); return `<tr class="clickable" data-act="best-open" data-id="${b.nr}"><td class="bold nw">${b.nr}</td><td>${fmtDate(b.datum)}</td><td><span class="badge ${STATUS_BADGE[b.status]}">${b.status}</span>${ps.length && ps.every(p => p.mid === LAGER_MID) ? ' <span class="badge petrol">Lager</span>' : ''}</td><td class="num">${ps.length}</td><td class="num">${s('menge')}</td><td class="num">${ausL}</td><td class="num ${zuB - s('geliefert') ? 'low' : 'muted'}">${zuB - s('geliefert') || '–'}</td><td class="small">${esc(b.notiz || '')}</td><td class="actions">${zuB ? `<button class="btn sm" data-act="pdf-best" data-id="${b.nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')}<span class="lbl"> Bestellung</span></button>` : ''}${ausL ? `<button class="btn sm" data-act="pdf-aus" data-id="${b.nr}" title="Ausgabeliste für die Mitarbeiter (PDF)">${ic('user-check')}<span class="lbl"> Ausgabe</span></button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">Keine Bestellungen.</td></tr>'}</tbody></table></div></div></div>`;
+   ${list.map(b => { const ps = S.positionen.filter(p => p.nr === b.nr); const s = f => ps.reduce((a, p) => a + p[f], 0); const ausL = s('ausLager'), zuB = s('bestellt'); return `<tr class="clickable" data-act="best-open" data-id="${b.nr}"><td class="bold nw">${b.nr}</td><td>${fmtDate(b.datum)}</td><td><span class="badge ${STATUS_BADGE[b.status]}">${b.status}</span>${ps.length && ps.every(p => p.lager || p.mid === LAGER_MID) ? ' <span class="badge petrol">Lager</span>' : ''}</td><td class="num">${ps.length}</td><td class="num">${s('menge')}</td><td class="num">${ausL}</td><td class="num ${zuB - s('geliefert') ? 'low' : 'muted'}">${zuB - s('geliefert') || '–'}</td><td class="small">${esc(b.notiz || '')}</td><td class="actions">${zuB ? `<button class="btn sm" data-act="pdf-best" data-id="${b.nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')}<span class="lbl"> Bestellung</span></button>` : ''}${ausL ? `<button class="btn sm" data-act="pdf-aus" data-id="${b.nr}" title="Ausgabeliste für die Mitarbeiter (PDF)">${ic('user-check')}<span class="lbl"> Ausgabe</span></button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="empty">Keine Bestellungen.</td></tr>'}</tbody></table></div></div></div>`;
 }
 function openBest(nr) {
   const b = S.bestellungen.find(x => x.nr === nr); if (!b) return;
@@ -704,7 +741,7 @@ function openBest(nr) {
   const canStorno = b.status === 'offen' && ps.every(p => p.ausLager === 0);
   const footer = `${canStorno ? `<button class="btn danger" data-act="best-storno" data-id="${nr}">Stornieren</button><div class="spacer"></div>` : '<div class="spacer"></div>'}
 ${ps.some(p => p.ausLager > 0) ? `<button class="btn" data-act="pdf-aus" data-id="${nr}" title="Ausgabeliste für die Mitarbeiter (PDF)">${ic('user-check')} Ausgabeliste</button><button class="btn" data-act="eml-aus" data-id="${nr}">${ic('mail')} Mail Ausgabe</button>` : ''}${ps.some(p => p.bestellt > 0) ? `<button class="btn" data-act="pdf-best" data-id="${nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')} Bestellung</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button>` : ''}${b.status === 'offen' ? `<button class="btn" data-act="best-set" data-id="${nr}" data-s="bestellt">Als bestellt markieren</button>` : ''}${open > 0 && ['bestellt', 'teilweise geliefert'].includes(b.status) ? `<button class="btn primary" data-act="best-deliver" data-id="${nr}">${ic('truck')} Lieferung erfassen</button>` : ''}`;
-  openModal({ title: 'Bestellung ' + nr, size: 'xl', body: `<div class="row mb1"><span class="badge ${STATUS_BADGE[b.status]}">${b.status}</span>${ps.length && ps.every(p => p.mid === LAGER_MID) ? '<span class="badge petrol">Lagerbestellung</span>' : ''}<span>Datum ${fmtDate(b.datum)}</span><span class="muted">${ps.length} Positionen</span>${open ? `<span class="low">${open} Stk noch zu liefern</span>` : ''}${b.notiz ? `<span class="muted">· ${esc(b.notiz)}</span>` : ''}</div>
+  openModal({ title: 'Bestellung ' + nr, size: 'xl', body: `<div class="row mb1"><span class="badge ${STATUS_BADGE[b.status]}">${b.status}</span>${ps.length && ps.every(p => p.lager || p.mid === LAGER_MID) ? '<span class="badge petrol">Lagerbestellung</span>' : ''}<span>Datum ${fmtDate(b.datum)}</span><span class="muted">${ps.length} Positionen</span>${open ? `<span class="low">${open} Stk noch zu liefern</span>` : ''}${b.notiz ? `<span class="muted">· ${esc(b.notiz)}</span>` : ''}</div>
    <div style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th>Mitarbeiter</th><th>Artikel</th><th>Grösse</th><th class="num">Menge</th><th class="num">Aus Lager</th><th class="num">Bestellt</th><th class="num">Geliefert</th><th>Vermerk</th></tr></thead><tbody>${rows}</tbody></table></div>`, footer });
 }
 function openDeliver(nr) {
@@ -745,13 +782,14 @@ function viewDaten() {
     </tbody></table>` : '';
   return `<div class="page"><div class="grid cols2">
   <div class="card"><div class="card-h"><h2>${ic('db', 'width="17"')} Excel-Datenbank</h2></div><div class="card-b">
-   <p class="mt0">Alle Daten dieses Tools liegen in <b>einer Excel-Datei</b>. Beim Öffnen wird sie automatisch neu eingelesen (wenn der Browser-Zugriff bestätigt ist), beim Speichern wird sie vollständig neu geschrieben.</p>
-   <div class="info">${fileHandle ? `Verbunden mit: <b>${esc(fileHandle.name)}</b>${ort ? ' · Speicherort: <b>' + esc(ort) + '</b>' : ''}` : window.showOpenFilePicker ? 'Noch keine Datei verbunden. Bitte eine Datenbank öffnen oder speichern.' : 'Ihr Browser unterstützt kein direktes Speichern in eine Datei. Verwenden Sie „Excel herunterladen“ und legen Sie die Datei dann wieder über „Excel öffnen“ ab.'}</div>
+   <p class="mt0">Alle Daten dieses Tools liegen in <b>einer Excel-Datei</b>. Diese Datei liegt immer im <b>gleichen Ordner wie das Tool</b>: Beim Öffnen wird sie automatisch eingelesen (wenn der Browser-Zugriff bestätigt ist), beim Speichern wird sie dort vollständig neu geschrieben.</p>
+   <div class="info">${dirHandle ? `Verbunden mit: <b>${esc(dbName)}</b><br>Tool-Ordner: <b>${esc(ordnerText())}</b>${fileMeta && fileMeta.lastModified ? '<br>Excel zuletzt geändert: ' + dtText(fileMeta.lastModified) : ''}` : fileHandle ? `Verbunden mit: <b>${esc(fileHandle.name)}</b>${ort ? ' · Speicherort: <b>' + esc(ort) + '</b>' : ''}` : ordnerPickerOk() ? 'Noch nicht mit dem Tool-Ordner verbunden. Klicken Sie auf „Ordner mit dem Tool auswählen“.' : window.showOpenFilePicker ? 'Noch keine Datei verbunden. Bitte eine Datenbank öffnen oder speichern.' : 'Ihr Browser unterstützt kein direktes Speichern in eine Datei. Verwenden Sie „Excel herunterladen“ und legen Sie die Datei dann wieder über „Excel öffnen“ ab.'}</div>
+   ${ordnerPickerOk() ? '<p class="small muted mt1 mb0">Jede Person, die Zugriff auf diesen Ordner hat (z. B. OneDrive-Teamordner oder Netzlaufwerk), öffnet das Tool aus diesem Ordner und wählt den Ordner beim ersten Start einmal aus. Danach arbeiten alle mit derselben Excel-Datei.</p>' : ''}
    ${dateiInfo}
-   <div class="field mt1"><label for="fOrt">Speicherort der Arbeitskleider-Datenbank (Ordner)</label><div class="row"><input type="text" id="fOrt" value="${esc(ort)}" placeholder="z. B. C:\\Users\\Name\\OneDrive\\Arbeitskleider" style="flex:1;min-width:220px"><button class="btn" data-act="db-ort-save">${ic('save')} Speichern</button></div><span class="hint">Wird in der Excel-Datei (Blatt Übersicht) abgelegt. Chrome zeigt aus Datenschutzgründen keinen vollständigen Ordnerpfad an – tragen Sie ihn deshalb einmal ein.</span></div>
+   ${ordnerPickerOk() ? '' : `<div class="field mt1"><label for="fOrt">Ordner (Speicherort der Excel-Datei)</label><div class="row"><input type="text" id="fOrt" value="${esc(ort)}" placeholder="z. B. Z:\\Arbeitskleider" style="flex:1;min-width:220px"><button class="btn" data-act="db-ort-save">${ic('save')} Speichern</button></div><span class="hint">Wird zusätzlich in der Excel-Datei (Blatt Übersicht) abgelegt.</span></div>`}
    <div class="divider"></div>
-   <div class="row"><button class="btn primary" data-act="db-open">${ic('open')} Datenbank öffnen (.xlsx)</button><button class="btn" data-act="db-reload">Neu einlesen</button><button class="btn" data-act="db-save">${ic('save')} Speichern <span class="kbd">Strg+S</span></button></div>
-   <div class="row mt1"><button class="btn" data-act="db-saveas">Speichern unter …</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue leere Datenbank</button></div>
+   <div class="row">${ordnerPickerOk() ? `<button class="btn primary" data-act="db-folder">${ic('folder')} ${dirHandle ? 'Anderen Ordner wählen …' : 'Ordner mit dem Tool auswählen …'}</button>` : `<button class="btn primary" data-act="db-open">${ic('open')} Datenbank öffnen (.xlsx)</button>`}<button class="btn" data-act="db-reload">Neu einlesen</button><button class="btn" data-act="db-save">${ic('save')} Speichern <span class="kbd">Strg+S</span></button></div>
+   <div class="row mt1"><button class="btn" data-act="db-saveas">Sicherungskopie im Ordner speichern</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue leere Datenbank</button></div>
    <div class="divider"></div><p class="small muted mt0">Die Excel-Datei enthält die Blätter: Mitarbeiter (Übersicht), Grössen (Detaildaten), Lager, Ausgaben, Bestellungen, Bestellpositionen, Grössenhistorie, Protokoll, Artikel (inkl. Mindestbestände) und Statistik. Im Tool selbst sind weder Mitarbeiter- noch Artikeldaten gespeichert.</p></div></div>
   <div class="card"><div class="card-h"><h2>${ic('mail', 'width="17"')} E-Mail-Entwurf</h2></div><div class="card-b add-form">
    <p class="mt0 small muted">Bestellungen und Ausgabelisten werden als .eml-Datei mit PDF-Anhang geöffnet (in Outlook als Mail-Entwurf). Kein direkter Mailversand.</p>
@@ -768,6 +806,7 @@ function viewDaten() {
   </div></div>`;
 }
 async function pickOpen() {
+  if (ordnerPickerOk()) { await folderConnect(true); return; }
   if (!window.showOpenFilePicker) { uploadFallback(); return; }
   if (fileHandle) {
     let ok = false;
@@ -800,7 +839,25 @@ async function loadHandle(h, saveAsHandle = true, fallbackPicker = true) {
     return false;
   }
 }
-async function reloadHandle() { if (!fileHandle) { await pickOpen(); return; } if (!dirty || await confirmDialog('Neu einlesen', 'Nicht gespeicherte Änderungen gehen verloren. Trotzdem die Excel-Datei neu einlesen?', 'Neu einlesen')) loadHandle(fileHandle, false, true); }
+/* Ordner mit dem Tool verbinden (Button „Ordner verbinden“ / Daten & Excel) */
+async function folderConnect(interaktiv) {
+  if (!ordnerPickerOk()) { await pickOpen(); return; }
+  if (!S) S = freshStartState();
+  if (interaktiv && dirty && S && S.mitarbeiter.length + S.artikel.length > 0) {
+    const ok = await confirmDialog('Ordner verbinden', 'Nicht gespeicherte Änderungen im Browser gehen verloren, wenn die Excel-Datei aus dem Tool-Ordner eingelesen wird. Vorher speichern mit „Speichern“?', 'Ohne Speichern weiter');
+    if (!ok) return;
+  }
+  try { await connectFolder(interaktiv); render(); }
+  catch (e) {
+    console.warn(e);
+    if (e && e.name === 'AbortError') { render(); return; }
+    if (e && (e.name === 'NotFoundError' || e.name === 'InvalidStateError')) await forgetDir();
+    render();
+    const msg = e && e.name === 'NotFoundError' ? 'Der gewählte Ordner wurde nicht gefunden. Bitte erneut auswählen.' : fehlerText(e);
+    if (msg) toast(msg, 'err');
+  }
+}
+async function reloadHandle() { if (!fileHandle) { if (dirHandle) { if (!dirty || await confirmDialog('Neu einlesen', 'Nicht gespeicherte Änderungen gehen verloren. Trotzdem die Excel-Datei neu einlesen?', 'Neu einlesen')) folderConnect(false); return; } await pickOpen(); return; } if (!dirty || await confirmDialog('Neu einlesen', 'Nicht gespeicherte Änderungen gehen verloren. Trotzdem die Excel-Datei neu einlesen?', 'Neu einlesen')) loadHandle(fileHandle, false, true); }
 function uploadFallback() {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.xlsx';
   inp.onchange = async () => { const f = inp.files[0]; if (!f) return; try { const st = await importWorkbook(await f.arrayBuffer()); fileHandle = null; fileMeta = null; await trackFile(f); await idbSet('file', null); await applyLoadedState(st, 'Datenbank geladen: ' + f.name); } catch (e) { toast(fehlerText(e, f.name), 'err'); } };
@@ -808,6 +865,16 @@ function uploadFallback() {
 }
 async function saveAs() {
   const buf = await exportWorkbookWithOrg(S);
+  if (dirHandle) {
+    try {
+      if (!(await ordnerPerm(dirHandle, true))) throw new Error('Kein Schreibzugriff auf den Tool-Ordner. Bitte den Zugriff erneut erlauben.');
+      const nm = dbName.replace(/\.xlsx$/i, '') + '_Sicherung_' + today() + '.xlsx';
+      const fh = await dirHandle.getFileHandle(nm, { create: true });
+      const w = await fh.createWritable(); await w.write(buf); await w.close();
+      log('Sicherungskopie gespeichert', nm); persistLocal();
+      toast('Sicherungskopie im Tool-Ordner gespeichert: ' + nm); return;
+    } catch (e) { console.warn(e); toast(fehlerText(e, dbName), 'err'); return; }
+  }
   if (!window.showSaveFilePicker) { downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank.xlsx'); setDirty(false); return; }
   try { const h = await window.showSaveFilePicker({ suggestedName: 'Arbeitskleider-Datenbank.xlsx', types: [{ description: 'Excel-Datei', accept: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } }] }); fileHandle = h; await idbSet('file', h); await writeToHandle(buf); setDirty(false); persistLocal(); log('Datenbank gespeichert unter', h.name); persistLocal(); toast('Gespeichert: ' + h.name); render(); }
   catch (e) { if (e.name !== 'AbortError') toast(fehlerText(e), 'err'); }
@@ -817,12 +884,12 @@ async function saveAs() {
 function viewHilfe() {
   return `<div class="page help" style="max-width:860px"><div class="card"><div class="card-b">
   <h2 class="mt0" style="color:var(--petrol-dark)">Arbeitskleider-Tierpflege – Kurzanleitung</h2>
-  <h3>Excel-Datenbank</h3><p>Das Tool ist eine lokale HTML-Datei und läuft ohne Internet. Alle Daten liegen in einer Excel-Datei (<code>.xlsx</code>), die als Datenbank dient. Beim Start wird die zuletzt verbundene Datei automatisch eingelesen, sobald Sie den Zugriff mit „Zulassen“ bestätigen. Änderungen werden laufend im Browser zwischengespeichert; mit <span class="kbd">Strg+S</span> oder „Speichern“ werden sie in die Excel-Datei geschrieben. Legen Sie die Excel-Datei am besten neben dem Tool ab, z. B. in einem Ordner „Arbeitskleider“ auf dem PC oder einem synchronisierten Netzlaufwerk.</p>
+  <h3>Excel-Datenbank</h3><p>Das Tool ist eine lokale HTML-Datei und läuft ohne Internet. Alle Daten liegen in einer Excel-Datei (<code>.xlsx</code>), die als Datenbank dient. Das Tool liegt zusammen mit der Excel-Datei in einem gemeinsamen Ordner (z. B. OneDrive-Teamordner oder Netzlaufwerk). Beim ersten Start wählen Sie einmal den Ordner aus, in dem das Tool liegt; das Tool liest die Excel-Datei darin ein und speichert immer wieder dorthin. Bei jedem weiteren Start fragt Chrome einmal nach dem Zugriff („Änderungen zulassen“) – ein Klick genügt. So arbeiten alle Personen mit Zugriff auf den Ordner mit derselben Excel-Datei. Änderungen werden laufend im Browser zwischengespeichert; mit <span class="kbd">Strg+S</span> oder „Speichern“ werden sie in die Excel-Datei im Tool-Ordner geschrieben. Hat jemand anders inzwischen gespeichert, mit „Neu einlesen“ den neuesten Stand laden.</p>
   <h3>Mitarbeiter</h3><p>Unter „Mitarbeiter“ legen Sie neue Mitarbeiter an und pflegen deren Grössen. Über „Als inaktiv setzen“ werden ausgetretene Mitarbeiter deaktiviert; sie bleiben mit ihrer Historie erhalten, erscheinen aber nicht mehr im Bestellformular. Grössenänderungen werden automatisch in der Grössenhistorie protokolliert.</p>
   <h3>Artikel</h3><p>Unter „Artikel“ legen Sie Artikel an, bearbeiten oder löschen sie. Löschen Sie einen Artikel, der in Bestellungen oder Ausgaben vorkommt, wird er stattdessen archiviert: Er verschwindet aus den Listen, der Verlauf bleibt erhalten. Archivierte Artikel können wieder aktiviert werden. Mindestbestände, Grössen, Kategorie und Schnitt pflegen Sie im Formular „Artikel bearbeiten“.</p>
   <h3>Lager</h3><p>Das Lager zeigt die Artikel als übersichtliche Liste mit dem Bestand jeder Grösse. Klicken Sie auf einen Artikel, werden die Grössen mit Bestand pro Grösse und Länge ausgeklappt; ein weiterer Klick klappt sie wieder ein. „Alle aufklappen“ zeigt sämtliche Grössen auf einmal. Bestände ändern Sie mit +/−, über „Wareneingang“ (nach Lieferung) oder „Bestandskorrektur“ (z. B. Inventur). „Bedarf“ zeigt, wie viele aktive Mitarbeiter diese Grösse benötigen.</p>
   <h3>Mindestbestand</h3><p>Für Standardartikel, die immer an Lager sein müssen, klicken Sie in der Lagerliste oder unter „Artikel“ auf „Mindestbestand festlegen“. Dort legen Sie pro Grösse (bei Hosen zusätzlich pro Länge) die Mindestmenge fest, z. B. M: 1 und L: 1. Sinkt der Gesamtbestand darunter, erscheint beim Öffnen des Tools eine Meldung, ein rotes Abzeichen beim Menü „Lager“, ein Banner im Lager und ein Hinweis auf der Übersicht. Mit „Fehlende nachbestellen“ erstellt das Tool mit einem Klick eine Lagerbestellung mit den fehlenden Stück – als PDF und Mail-Entwurf an den Lieferanten. Bereits offene Lagerbestellungen werden angerechnet, es wird also nicht doppelt bestellt: In der Lagerliste erscheint dafür „bestellt“ statt einer Fehlmenge, und die bestellten Stück werden nicht erneut vorgeschlagen.</p>
-  <h3>Bestellung</h3><p>Mitarbeiter und Artikel wählen – Grösse und Länge werden aus dem Profil vorbelegt. Das Tool zeigt live, wie viele Stück aus dem Lager kommen und wie viele bestellt werden müssen. Beim Abschliessen wird der Lagerbestand reduziert, die Ausgabe beim Mitarbeiter eingetragen und eine Bestellnummer (AK-Jahr-Nummer) vergeben.</p>
+  <h3>Bestellung</h3><p>Oben wählen Sie, für wen Sie bestellen: <b>Mitarbeiter</b> oder <b>Lager</b>. Bei Mitarbeitern erscheint die Grösse automatisch aus dem Profil; ist keine Grösse hinterlegt, zeigt das Feld „Grösse wählen“. Das Tool zeigt live, wie viele Stück aus dem Lager kommen und wie viele bestellt werden müssen. Bei einer Lagerbestellung wird nichts aus dem Lager entnommen – die Ware kommt nach der Lieferung ins Lager. Beim Abschliessen wird der Lagerbestand reduziert, die Ausgabe beim Mitarbeiter eingetragen und eine Bestellnummer (AK-Jahr-Nummer) vergeben.</p>
   <h3>PDF und E-Mail</h3><ul><li><b>Bestellung (PDF)</b>: Liste der zu bestellenden Artikel für den Lieferanten.</li><li><b>Ausgabeliste (PDF)</b>: pro Mitarbeiter mit Unterschriftsfeld.</li><li><b>Mail</b>: öffnet eine .eml-Datei mit PDF-Anhang im Standard-Mailprogramm (Outlook). Die Mail wird nicht automatisch versendet.</li></ul>
   <h3>Lieferungen</h3><p>Wenn die Ware eintrifft: Bestellung öffnen → „Lieferung erfassen“. Mengen werden ins Lager gebucht – oder mit „Direkt ausgeben“ sofort beim Mitarbeiter eingetragen. Teillieferungen sind möglich.</p>
   <h3>Statistik</h3><p>Unter „Statistik“ sehen Sie die meist benutzten Artikel, die Top 10 bestellten Artikel, Durchschnittsgrössen und Grössenverteilungen der 10 beliebtesten Artikel, Monats-, Quartals- und Jahresvergleiche sowie Kategorien, Lagerquote und Lagerbestände ohne aktuellen Mitarbeiter-Bedarf. Alle Werte werden laufend aus Ihrer Excel-Datei berechnet und beim Speichern zusätzlich als Blatt „Statistik“ in die Excel geschrieben. Im Tool selbst sind keinerlei Personen- oder Artikeldaten gespeichert.</p>
@@ -905,6 +972,7 @@ document.addEventListener('click', async e => {
     case 'st-jahr-set': UI.statJahr = String(id); render(); return;
     case 'st-basis': if (e.target.dataset.s) { UI.statBasis = e.target.dataset.s; render(); } return;
     case 'nav': closeModal(); go(v); return;
+    case 'welcome-folder': await folderConnect(true); return;
     case 'welcome-new': S = freshStartState(); persistLocal(); await idbSet('file', null); fileHandle = null; go('daten'); toast('Neue Datenbank angelegt – bitte „Speichern unter …“ wählen'); return;
     case 'welcome-open': pickOpen(); return;
     case 'ma-open': go('ma-detail', id); return;
@@ -950,6 +1018,7 @@ document.addEventListener('click', async e => {
     case 'cart-finish': cartFinish(); return;
     case 'best-open': closeModal(); openBest(id); return;
     case 'best-q': if (s) { UI.bestQ = s; render(); } return;
+    case 'best-wer': { const b = e.target.closest('button[data-v]'); if (b) { UI.wer = b.dataset.v; UI.addArt = ''; UI.addG = ''; render(); } return; }
     case 'pdf-best': { const b = S.bestellungen.find(x => x.nr === id); pdfBestellung(b).save('Bestellung_' + b.nr + '.pdf'); return; }
     case 'pdf-aus': { const b = S.bestellungen.find(x => x.nr === id); pdfAusgabe(b).save('Ausgabeliste_' + b.nr + '.pdf'); return; }
     case 'eml-best': sendAsEml(S.bestellungen.find(x => x.nr === id), 'lieferant'); toast(S.meta.org.empfaenger ? '.eml-Datei erzeugt – öffnen Sie sie in Outlook' : 'Hinweis: Kein Empfänger hinterlegt (Daten & Excel)', S.meta.org.empfaenger ? '' : 'warn'); return;
@@ -959,6 +1028,7 @@ document.addEventListener('click', async e => {
     case 'best-deliver-save': saveDeliver(id); return;
     case 'best-storno': { const b = S.bestellungen.find(x => x.nr === id); b.status = 'storniert'; commit('Bestellung storniert', id); render(); openBest(id); return; }
     case 'db-open': pickOpen(); return;
+    case 'db-folder': await folderConnect(true); return;
     case 'db-reload': reloadHandle(); return;
     case 'db-save': saveDatabase(); return;
     case 'db-saveas': saveAs(); return;
@@ -992,11 +1062,11 @@ document.addEventListener('change', e => {
   if (t.dataset.act === 'st-jahr') { UI.statJahr = t.value; render(); return; }
   if (t.id === 'lagKat') { UI.lagKat = t.value; render(); return; }
   if (t.id === 'lagWarn') { UI.lagWarnOnly = t.checked; render(); return; }
-  if (t.dataset.act === 'add-l' || t.dataset.act === 'add-g') { if (t.id === 'addG') UI.addG = t.value; if (t.id === 'addL') UI.addL = t.value; }
-  if (t.dataset.act === 'add-ma') { UI.addMa = t.value; UI.addArt = ''; UI.addG = ''; const m = MA(t.value); const a0 = S.artikel.filter(x => x.aktiv !== false).filter(x => !UI.nurProfil || m.groessen[x.id])[0]; const pv0 = a0 && m.groessen[a0.id]; UI.addL = a0 && hasLaenge(a0) ? ((pv0 && pv0.l) || 'Standard') : ''; render(); return; }
-  if (t.dataset.act === 'add-art') { UI.addArt = t.value; UI.addG = ''; const a = ARTIKEL(t.value); const m = MA(UI.addMa); const pv = m && m.groessen[t.value]; UI.addL = hasLaenge(a) ? ((pv && pv.l) || 'Standard') : ''; render(); return; }
+  if (t.dataset.act === 'add-g') { UI.addG = t.value; }
+  if (t.dataset.act === 'add-ma') { UI.addMa = t.value; UI.addArt = ''; UI.addG = ''; render(); return; }
+  if (t.dataset.act === 'add-art') { UI.addArt = t.value; UI.addG = ''; render(); return; }
   if (t.dataset.act === 'add-nurprofil') { UI.nurProfil = t.checked; UI.addArt = ''; render(); return; }
-  if (t.dataset.act === 'add-g' || t.dataset.act === 'add-l') { calcAdd(); }
+  if (t.dataset.act === 'add-g') { calcAdd(); }
 });
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (S) saveDatabase(); } if (e.key === 'Escape') closeModal(); });
 
@@ -1004,7 +1074,18 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
 (async function init() {
   try { (window.__zbUpdOk || UPDATER.ok)(); } catch (e) { } // Programme sind gestartet – vor dem Einlesen der Excel-Datei melden
   S = loadLocal();
-  if (window.showOpenFilePicker) {
+  if (ordnerPickerOk()) {
+    /* Tool-Ordner: beim ersten Mal auswählen, danach nur noch den Zugriff bestätigen */
+    try { dirHandle = await idbGet('dir'); } catch (err) { }
+    if (dirHandle) {
+      try {
+        if (await ordnerPerm(dirHandle, false)) {
+          const ok = await connectFolder(false);
+          if (!ok) dirHandle = null;
+        } else ordnerWartet = true;
+      } catch (err) { console.warn(err); await forgetDir(); ordnerWartet = true; }
+    } else ordnerWartet = true;
+  } else if (window.showOpenFilePicker) {
     const h = await idbGet('file');
     if (h) { fileHandle = h; try { const p = await h.queryPermission({ mode: 'read' }); if (p === 'granted') { await loadHandle(h, false, false); } } catch (err) { } }
   }

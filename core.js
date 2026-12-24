@@ -3,7 +3,7 @@
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.11', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.12', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -120,6 +120,9 @@ let START_DATA = window.START_DATA; // von build.py injiziert
 let dirty = false;
 let fileHandle = null;
 let fileMeta = null; // { name, size, lastModified, since } der verbundenen Excel-Datei
+let dirHandle = null; // Ordner, in dem das Tool liegt (Tool und Excel immer im gleichen Ordner)
+let dbName = 'Arbeitskleider-Datenbank.xlsx'; // fester Dateiname im Tool-Ordner
+let ordnerWartet = false; // Ordner bekannt, Zugriff muss noch bestätigt werden
 
 function emptyState() { return { meta: { version: DB_VERSION, created: nowIso(), geloescht: [], org: { firma: 'Zoo Basel', bereich: 'Tierpflege', empfaenger: '', betreff: 'Bestellung Arbeitskleidung Tierpflege Nr. {nr}', mailtext: 'Guten Tag\n\nIm Anhang erhalten Sie unsere Bestellung Arbeitskleidung Nr. {nr} vom {datum}.\n\nFreundliche Grüsse\nZoo Basel – Tierpflege' } }, artikel: [], mitarbeiter: [], lager: [], ausgaben: [], bestellungen: [], positionen: [], groessenhistorie: [], protokoll: [], zaehler: { mitarbeiter: 0, bestellung: 0 } }; }
 function migrate(s) {
@@ -527,11 +530,74 @@ async function trackFile(f) {
 /* Datei-Zugriff */
 function handleTot(e) { return ['NotFoundError', 'NotAllowedError', 'NotReadableError', 'SecurityError', 'InvalidStateError'].includes(String((e || {}).name || '')); }
 async function forgetHandle() { fileHandle = null; try { await idbSet('file', null); } catch (e) { } }
+async function forgetDir() { dirHandle = null; fileHandle = null; try { await idbSet('dir', null); } catch (e) { } }
+
+/* ---------- Tool-Ordner: Tool und Excel-Datei liegen immer im gleichen Ordner ---------- */
+function ordnerPickerOk() { return !!window.showDirectoryPicker; }
+/* Ordner und Dateiname des Tools (bei file://-Seiten liefert Chrome den vollständigen Pfad) */
+function toolPfad() {
+  try {
+    if (location.protocol !== 'file:') return { ordner: '', datei: '' };
+    const p = decodeURIComponent((location.host ? '//' + location.host : '') + (location.pathname || ''));
+    const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
+    let ordner = p.slice(0, i);
+    if (/^\/[A-Za-z]:/.test(ordner)) ordner = ordner.slice(1);
+    if (ordner.startsWith('//')) ordner = '\\\\' + ordner.slice(2); /* Netzlaufwerk \\server\freigabe */
+    return { ordner: ordner.replace(/\//g, '\\'), datei: p.slice(i + 1) };
+  } catch (e) { return { ordner: '', datei: '' }; }
+}
+function ordnerText() { const tp = toolPfad(); return tp.ordner || (S && S.meta && S.meta.org && String(S.meta.org.speicherort || '').trim()) || (dirHandle ? dirHandle.name : ''); }
+async function ordnerPerm(h, ask) {
+  if (!h || !h.queryPermission) return true;
+  let p = 'prompt'; try { p = await h.queryPermission({ mode: 'readwrite' }); } catch (e) { return true; }
+  if (p !== 'granted' && ask) { try { p = await h.requestPermission({ mode: 'readwrite' }); } catch (e) { } }
+  return p === 'granted';
+}
+/* Excel-Datei im Ordner finden: fester Name, sonst die einzige passende .xlsx (die Tool-Datei zählt nicht) */
+async function findeDbDatei(h) {
+  try { return { fh: await h.getFileHandle(dbName), neu: false }; } catch (e) { if (!e || e.name !== 'NotFoundError') throw e; }
+  const tool = (toolPfad().datei || '').toLowerCase(); const kand = [];
+  for await (const [name, fh] of h.entries()) {
+    if (!fh || fh.kind !== 'file' || !/\.xlsx$/i.test(name) || name.startsWith('~$') || name.toLowerCase() === tool) continue;
+    let lm = 0; try { lm = (await fh.getFile()).lastModified || 0; } catch (e) { }
+    kand.push({ name, fh, lm });
+  }
+  if (kand.length === 1) { dbName = kand[0].name; return { fh: kand[0].fh, neu: false }; }
+  if (kand.length > 1) {
+    const pref = kand.find(k => k.name.toLowerCase() === 'arbeitskleider-datenbank.xlsx');
+    const wahl = pref || kand.slice().sort((a, b) => b.lm - a.lm)[0];
+    dbName = wahl.name; return { fh: wahl.fh, neu: false, mehrere: kand.map(k => k.name) };
+  }
+  return { neu: true };
+}
+/* Ordner mit dem Tool wählen (einmalig) und die Excel-Datei darin laden */
+async function connectFolder(interaktiv) {
+  if (!ordnerPickerOk()) throw new Error('Dieser Browser unterstützt die Ordnerwahl nicht. Bitte verwenden Sie Chrome.');
+  if (interaktiv || !dirHandle) dirHandle = await window.showDirectoryPicker({ id: 'zb-akl-ordner', mode: 'readwrite', startIn: 'documents' });
+  if (!(await ordnerPerm(dirHandle, true))) { dirHandle = null; throw new Error('Der Zugriff auf den Ordner wurde nicht erlaubt. Bitte wählen Sie den Ordner erneut aus und lassen Sie „Änderungen zulassen“ zu.'); }
+  await idbSet('dir', dirHandle); ordnerWartet = false;
+  const tp = toolPfad();
+  if (tp.ordner && S) S.meta.org.speicherort = tp.ordner;
+  const r = await findeDbDatei(dirHandle);
+  if (r.mehrere) log('Ordner enthält mehrere Excel-Dateien', 'Verwendet: ' + dbName + ' (übrige: ' + r.mehrere.filter(x => x !== dbName).join(', ') + ')');
+  if (r.neu) {
+    const ort = ordnerText() || dirHandle.name;
+    const ok = await confirmDialog('Excel-Datei im Tool-Ordner anlegen', `<p>Im Ordner <b>${esc(ort)}</b> liegt noch keine Excel-Datei.</p><p>Soll das Tool hier <b>${esc(dbName)}</b> anlegen? Alle Daten werden nur in dieser Datei gespeichert – jede Person mit Zugriff auf den Ordner arbeitet danach mit denselben Daten.</p>`, 'Datei anlegen');
+    if (!ok) { await forgetDir(); render(); return false; }
+    fileHandle = null; fileMeta = null;
+    await writeToHandle(await exportWorkbookWithOrg(S));
+    setDirty(false); persistLocal(); log('Neue Datenbank angelegt', dbName);
+    await applyLoadedState(S, 'Neue Datenbank im Tool-Ordner angelegt: ' + dbName);
+    return true;
+  }
+  fileHandle = r.fh;
+  return await loadHandle(r.fh, false, false);
+}
 function fehlerText(e, datei) {
   e = e || {}; const n = String(e.name || ''), m = String(e.message || '');
   const d = datei ? 'Die Excel-Datei «' + datei + '»' : 'Die Excel-Datei';
   if (n === 'AbortError') return '';
-  if (n === 'NotFoundError') return d + ' wurde nicht gefunden. Sie wurde vermutlich in Excel neu gespeichert, verschoben oder umbenannt.';
+  if (n === 'NotFoundError') return dirHandle ? 'Der Tool-Ordner oder die Excel-Datei darin wurde nicht gefunden. Wurde der Ordner verschoben oder umbenannt? Bitte den Ordner neu auswählen.' : d + ' wurde nicht gefunden. Sie wurde vermutlich in Excel neu gespeichert, verschoben oder umbenannt.';
   if (n === 'NotAllowedError' || n === 'SecurityError') return 'Der Zugriff auf die Datei wurde nicht erlaubt. Bitte bestätigen Sie die Abfrage des Browsers mit „Zulassen“.';
   if (n === 'NotReadableError') return d + ' kann nicht gelesen werden. Ist sie gerade in Excel geöffnet? Bitte schliessen Sie die Datei in Excel und versuchen Sie es erneut.';
   if (n === 'InvalidStateError') return d + ' ist nicht mehr verfügbar. Bitte wählen Sie die Datei neu aus.';
@@ -541,11 +607,16 @@ function fehlerText(e, datei) {
   return 'Unerwarteter Fehler beim Zugriff auf die Datei. Bitte versuchen Sie es erneut oder wählen Sie die Datei neu aus.';
 }
 async function writeToHandle(buf) {
-  if (!fileHandle) return false;
-  let perm = await fileHandle.queryPermission({ mode: 'readwrite' });
-  if (perm !== 'granted') perm = await fileHandle.requestPermission({ mode: 'readwrite' });
-  if (perm !== 'granted') throw new Error('Kein Schreibzugriff auf die Datei. Bitte erneut „Datenbank öffnen“ wählen.');
-  const w = await fileHandle.createWritable(); await w.write(buf); await w.close(); await trackFile(); return true;
+  if (!dirHandle) {
+    if (!fileHandle) return false; // Fallback ohne Ordnerwahl: einzelne Datei
+    const perm = await fileHandle.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') throw new Error('Kein Schreibzugriff auf die Datei. Bitte erneut „Datenbank öffnen“ wählen.');
+    const w = await fileHandle.createWritable(); await w.write(buf); await w.close(); await trackFile(); return true;
+  }
+  if (!(await ordnerPerm(dirHandle, true))) throw new Error('Kein Schreibzugriff auf den Tool-Ordner. Bitte unter „Daten & Excel“ erneut „Ordner mit dem Tool auswählen“ wählen und den Zugriff zulassen.');
+  const fh = await dirHandle.getFileHandle(dbName, { create: true });
+  fileHandle = fh;
+  const w = await fh.createWritable(); await w.write(buf); await w.close(); await trackFile(); return true;
 }
 async function saveDatabase() {
   const buf = await exportWorkbookWithOrg(S);
@@ -588,14 +659,17 @@ function pdfBestellung(b) {
   else {
     const nurLager = pos.every(p => p.mid === LAGER_MID);
     const agg = {}; pos.forEach(p => { const k = lagerKey(p.aid, p.g, p.l); agg[k] = agg[k] || { aid: p.aid, g: p.g, l: p.l, menge: 0 }; agg[k].menge += p.bestellt; });
-    const rows = Object.values(agg).map(x => { const a = ARTIKEL(x.aid) || {}; return [a.name || x.aid, a.code || '', x.g, x.l || '', x.menge]; }).sort((a, c) => a[0].localeCompare(c[0], 'de'));
-    rows.push([{ content: 'Total zu bestellen', colSpan: 4, styles: { fontStyle: 'bold', halign: 'right' } }, { content: rows.reduce((s, r) => s + r[4], 0), styles: { fontStyle: 'bold' } }]);
-    y = tableStyle(doc, y, ['Artikel', 'Code', 'Grösse', 'Länge', 'Menge'], rows, { columnStyles: { 0: { cellWidth: 70 }, 1: { cellWidth: 30 }, 2: { cellWidth: 18 }, 3: { cellWidth: 24 }, 4: { halign: 'right', cellWidth: 18, fontStyle: 'bold' } } });
+    const mitL = Object.values(agg).some(x => x.l) || (!nurLager && pos.some(p => p.l)); /* Länge-Spalte nur, wenn eine Länge erfasst ist */
+    const rows = Object.values(agg).map(x => { const a = ARTIKEL(x.aid) || {}; return mitL ? [a.name || x.aid, a.code || '', x.g, x.l || '', x.menge] : [a.name || x.aid, a.code || '', x.g, x.menge]; }).sort((a, c) => a[0].localeCompare(c[0], 'de'));
+    const mi = mitL ? 4 : 3;
+    rows.push([{ content: 'Total zu bestellen', colSpan: mi, styles: { fontStyle: 'bold', halign: 'right' } }, { content: rows.reduce((s, r) => s + r[mi], 0), styles: { fontStyle: 'bold' } }]);
+    const cs = mitL ? { 0: { cellWidth: 70 }, 1: { cellWidth: 30 }, 2: { cellWidth: 18 }, 3: { cellWidth: 24 }, 4: { halign: 'right', cellWidth: 18, fontStyle: 'bold' } } : { 0: { cellWidth: 80 }, 1: { cellWidth: 30 }, 2: { cellWidth: 22 }, 3: { halign: 'right', cellWidth: 18, fontStyle: 'bold' } };
+    y = tableStyle(doc, y, mitL ? ['Artikel', 'Code', 'Grösse', 'Länge', 'Menge'] : ['Artikel', 'Code', 'Grösse', 'Menge'], rows, { columnStyles: cs });
     if (!nurLager) {
       y += 6; doc.setFontSize(9); doc.setTextColor(90, 96, 100);
       doc.text('Aufteilung je Mitarbeiter (nur Nachbestellungen):', 14, y); y += 3;
-      const per = pos.slice().sort((a, c) => a.name.localeCompare(c.name, 'de')).map(p => { const a = ARTIKEL(p.aid) || {}; return [p.mid === LAGER_MID ? 'Lagerbestand' : p.name, a.name || p.aid, a.code || '', p.g, p.l || '', p.bestellt]; });
-      y = tableStyle(doc, y, ['Mitarbeiter', 'Artikel', 'Code', 'Grösse', 'Länge', 'Menge'], per, { columnStyles: { 5: { halign: 'right', fontStyle: 'bold', cellWidth: 16 } } });
+      const per = pos.slice().sort((a, c) => a.name.localeCompare(c.name, 'de')).map(p => { const a = ARTIKEL(p.aid) || {}; const lager = p.lager || p.mid === LAGER_MID; return mitL ? [lager ? 'Lagerbestand' : p.name, a.name || p.aid, a.code || '', p.g, p.l || '', p.bestellt] : [lager ? 'Lagerbestand' : p.name, a.name || p.aid, a.code || '', p.g, p.bestellt]; });
+      y = tableStyle(doc, y, mitL ? ['Mitarbeiter', 'Artikel', 'Code', 'Grösse', 'Länge', 'Menge'] : ['Mitarbeiter', 'Artikel', 'Code', 'Grösse', 'Menge'], per, { columnStyles: { [mi + 1]: { halign: 'right', fontStyle: 'bold', cellWidth: 16 } } });
     }
   }
   if (b.notiz) { y += 6; doc.setFontSize(9); doc.setTextColor(90, 96, 100); doc.text('Notiz: ' + b.notiz, 14, y, { maxWidth: 182 }); }
@@ -616,7 +690,8 @@ function pdfAusgabe(b) {
     y += 3; doc.setFontSize(13); doc.setFont('helvetica', 'bold'); doc.setTextColor(0, 92, 89); doc.text(ps[0].name, 14, y); y += 4.5;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(108, 117, 125); doc.text(mid + ' · Ausgabe gemäss Bestellung ' + b.nr + ' vom ' + fmtDate(b.datum), 14, y);
     doc.setTextColor(33, 37, 41);
-    y = tableStyle(doc, y + 4, ['Artikel', 'Code', 'Grösse', 'Länge', 'Menge'], ps.map(p => { const a = ARTIKEL(p.aid) || {}; return [a.name || p.aid, a.code || '', p.g, p.l || '', p.ausLager]; }), { columnStyles: { 4: { halign: 'right', fontStyle: 'bold', cellWidth: 16 } } });
+    const mitL = ps.some(p => p.l);
+    y = tableStyle(doc, y + 4, mitL ? ['Artikel', 'Code', 'Grösse', 'Länge', 'Menge'] : ['Artikel', 'Code', 'Grösse', 'Menge'], ps.map(p => { const a = ARTIKEL(p.aid) || {}; return mitL ? [a.name || p.aid, a.code || '', p.g, p.l || '', p.ausLager] : [a.name || p.aid, a.code || '', p.g, p.ausLager]; }), { columnStyles: { [mitL ? 4 : 3]: { halign: 'right', fontStyle: 'bold', cellWidth: 16 } } });
     y += 20; doc.setFontSize(9); doc.setTextColor(33, 37, 41);
     doc.text('Erhalten am: ____________________', 14, y); doc.text('Unterschrift Mitarbeiter: ____________________', 105, y);
     doc.setTextColor(108, 117, 125); doc.setFontSize(8); doc.text('Rückgabe bei Austritt: ________________________________', 14, y + 12);

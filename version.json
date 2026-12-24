@@ -1,14 +1,15 @@
 {
-  "version": "1.0.11",
+  "version": "1.0.12",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "4766800f3e36a08ed7993ff653ced63fc369380f4188376b60996f03950c2563",
+  "sha256": "e219fb028b5fe8c207f9b3dfd1a3c316d39ab736335d79322c644ac103cf1279",
   "notizen": [
-    "Update bleibt jetzt auch dann erhalten, wenn die Programmdatei auf dem PC noch eine ältere Version ist (z. B. die Verknüpfung auf dem Desktop): Die installierte Version wird zusätzlich so gespeichert, dass auch ältere Programmdateien sie beim Start automatisch laden.",
-    "Ersetzt man die Programmdatei später mit einer gleich neuen oder neueren Version, gewinnt die Datei; die gespeicherte Kopie wird entfernt.",
-    "Schutz gegen mehrfaches Neuladen beim Start.",
-    "Start über eine ältere Programmdatei: Reste der alten Datei werden entfernt, die gespeicherte Kopie bleibt stabil.",
-    "Wird eine neue Programmdatei auf den PC gelegt, startet automatisch wieder die Datei (nur eine gleich neue oder neuere gespeicherte Version bleibt aktiv).",
-    "Programm-Update: Ältere Programmdateien ohne Versionsangabe werden als «älter als 1.0.10» angezeigt."
+    "Tool und Excel-Datei liegen immer im gleichen Ordner: Beim ersten Start einmal den Tool-Ordner auswählen; das Tool öffnet die Excel-Datei darin und speichert immer dorthin (Name: Arbeitskleider-Datenbank.xlsx). Liegt noch keine Excel-Datei im Ordner, wird sie auf Wunsch dort angelegt.",
+    "Alle Personen mit Zugriff auf den Ordner (z. B. OneDrive-Teamordner oder Netzlaufwerk) wählen einmal denselben Ordner und arbeiten danach mit derselben Excel-Datei.",
+    "Bei jedem Start bestätigt man den Ordner-Zugriff mit einem Klick (Chrome fragt nach). Bis dahin erscheint ein Hinweis mit Knopf «Ordner verbinden».",
+    "«Sicherungskopie im Ordner speichern» legt eine Kopie mit Datum neben der Excel-Datei ab.",
+    "Bestellen: Umschalter «Bestellen für» Mitarbeiter oder Lager. Lagerbestellungen entnehmen nichts aus dem Lager; die Ware kommt nach der Lieferung ins Lager.",
+    "Bestellen: Grösse erscheint automatisch aus dem Mitarbeiterprofil; ohne hinterlegte Grösse zeigt das Feld «Grösse wählen». Ohne Grösse kann keine Position hinzugefügt werden.",
+    "Bestellen: Feld «Länge» entfernt. In PDF-Bestellung und Ausgabeliste erscheint die Spalte Länge nur, wenn noch Längen erfasst sind."
   ]
 }
