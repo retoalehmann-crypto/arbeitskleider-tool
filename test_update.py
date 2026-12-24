@@ -65,7 +65,8 @@ async def main():
         # 1) Echter Abruf vom GitHub
         b, pg, errs = await open_app(p, ORIG, None)
         await check(pg)
-        t = await toasts(pg); res['1 echt'] = any('neuste Version (1.0.0)' in x for x in t)
+        t = await toasts(pg); ver = re.search(r"APP_VERSION = '([^']+)'", ORIG).group(1)
+        res['1 echt'] = any(f'neuste Version ({ver})' in x for x in t)
         print('1 echt:', t, errs)
         await pg.evaluate("()=>{S.mitarbeiter.push({id:'M-TEST',nachname:'Test',vorname:'Update',status:'aktiv',groessen:{}});persistLocal();}")
         await b.close()

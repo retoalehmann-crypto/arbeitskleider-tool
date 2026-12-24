@@ -11,7 +11,15 @@ ver = re.search(r"APP_VERSION\s*=\s*'([^']+)'", core).group(1)
 datum = re.search(r"APP_DATUM\s*=\s*'([^']+)'", core).group(1)
 html = (d / 'dist' / 'Arbeitskleider-Tool.html').read_bytes()
 (d / 'Arbeitskleider-Tool.html').write_bytes(html)
-notizen = [n.strip() for n in sys.argv[1].split('|')] if len(sys.argv) > 1 else (d / 'CHANGELOG.txt').read_text().strip().splitlines()
+def abschnitt(v):
+    teile = re.split(r'(?m)^##\s+(\S+)\s*$', (d / 'CHANGELOG.txt').read_text())
+    for i in range(1, len(teile), 2):
+        if teile[i] == v: return teile[i + 1]
+    return None
+if len(sys.argv) > 1:
+    notizen = sys.argv[1].split('|')
+else:
+    notizen = (abschnitt(ver) or '').strip().splitlines()
 notizen = [n.lstrip('- ').strip() for n in notizen if n.strip()]
 j = {'version': ver, 'datum': datum, 'datei': 'Arbeitskleider-Tool.html', 'sha256': hashlib.sha256(html).hexdigest(), 'notizen': notizen}
 (d / 'version.json').write_text(json.dumps(j, ensure_ascii=False, indent=2) + '\n')

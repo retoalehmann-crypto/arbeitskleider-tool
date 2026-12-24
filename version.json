@@ -1,13 +1,13 @@
 {
-  "version": "1.0.0",
+  "version": "1.0.1",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "fb13837594a533ec8b9eb16e57cbc51f9d0ad78bc43cb67cecc71b51110f260a",
+  "sha256": "4b7804eba6ab34d9cefe951d5f76e718f791217807ba6812f66918372c10e2d9",
   "notizen": [
-    "Lager mit Bestand pro Grösse und Länge, Bestandsänderung mit +/−",
-    "Mindestbestand pro Artikel und Grösse, Warnung und «Fehlende nachbestellen»",
-    "Artikelverwaltung: anlegen, bearbeiten, löschen bzw. archivieren",
-    "Tablet- und Handy-Layout, Menü nur mit einem aktiven Punkt",
-    "Update-Funktion direkt im Tool"
+    "Aktions-Spalte im Lager bündig – kein Zeilenversatz mehr",
+    "Lager: Grössen pro Artikel standardmässig eingeklappt, Klick auf den Artikel klappt sie aus",
+    "Lager: «Alle aufklappen» und «Alle zuklappen»",
+    "Aufgeklappte Grössen auf Tablet und Handy ohne seitliches Scrollen",
+    "Desktop-Icon (PNG, ICO, SVG) im Repository"
   ]
 }

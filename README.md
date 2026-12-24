@@ -34,3 +34,8 @@ Im Repository liegen nur Programm und Sortiment-Stammdaten. Mitarbeiterdaten sin
 | `build.py` | Baut die HTML-Datei (`--public` ohne Mitarbeiterdaten) |
 | `release.py` | Release erstellen |
 | `lib/` | ExcelJS, SheetJS, jsPDF, jsPDF-AutoTable |
+| `icon/` | Desktop-Icon (PNG 256 px, Windows-ICO, SVG) |
+
+## Desktop-Icon
+
+Im Ordner `icon/` liegt das Icon im Zoo-Basel-Stil. Unter Windows empfiehlt sich `Arbeitskleider-Icon.ico`: Datei herunterladen, `Arbeitskleider-Tool.html` eine Verknüpfung anlegen und bei den Eigenschaften der Verknüpfung unter „Anderes Symbol …“ die ICO-Datei wählen.

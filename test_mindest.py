@@ -20,7 +20,9 @@ async def main():
 
         # --- Lager: Bestand pro Grösse ---
         await page.click('[data-act=nav][data-v=lager]'); await page.wait_for_timeout(400)
-        print('Subzeilen (Grössenvarianten):', await page.locator('tr.sub').count())
+        print('Subzeilen eingeklappt:', await page.locator('tr.sub').count())
+        await page.locator('[data-act=lag-toggle][data-id="A-01"]').click(); await page.wait_for_timeout(200)
+        print('Subzeilen A-01 nach Klick:', await page.locator('tbody.grp-block tr.sub').count(), '(erwartet 8)')
         for g in ['M', 'M', 'M', 'L']:
             await page.locator(f'[data-act=lag-plus][data-id="A-01|{g}|"]').click()
         await page.wait_for_timeout(200)

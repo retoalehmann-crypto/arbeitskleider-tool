@@ -87,7 +87,9 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
 .tbl tr.inactive td{color:#8a9197;background:#fafbfb}
 .tbl tr.inactive td:first-child{box-shadow:inset 3px 0 0 #c6c7c8}
-.tbl .actions{display:flex;gap:4px;justify-content:flex-end}
+.tbl .actions{white-space:nowrap;text-align:right}
+.tbl .actions .btn{margin:0 0 0 4px;vertical-align:middle}
+.tbl .actions .btn:first-child{margin-left:0}
 .tbl tr.grp td{background:#f1f6f5;font-weight:600;border-bottom:1px solid #d6e5e3}
 .tbl tr.sub td:first-child{padding-left:34px}
 .tbl tfoot td{font-weight:600;background:#fafbfb}
@@ -255,6 +257,26 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
   .tbl td{padding:6px 8px}
   .tbl tr.sub td:first-child{padding-left:12px}
   .lager-tbl td.artcell{min-width:150px}
+  .lager-tbl th:nth-child(3),.lager-tbl tr.sub td:nth-child(3),.lager-tbl th:nth-child(6),.lager-tbl tr.sub td:nth-child(6){display:none}
+  .lager-tbl td.actions{padding-left:4px;padding-right:4px}
+  .lager-tbl td.actions .btn{margin:0 0 0 3px}
+  .lager-tbl td.msub{display:flex;flex-wrap:nowrap;align-items:center;gap:7px;padding:5px 10px;white-space:nowrap}
+  .lager-tbl td.msub .st{display:inline-flex;align-items:center;gap:3px}
+  .lager-tbl td.msub .st b{min-width:26px;text-align:center;font-size:13.5px}
+  .lager-tbl td.msub .st .btn{padding:1px 8px;min-width:26px}
+  .lager-tbl td.msub .sp{flex:1}
+  .lager-tbl td.msub .nw{display:inline-flex;gap:4px}
+  .lager-tbl td.msub .nw .btn{margin:0}
+  .lager-tbl td.msub .fl{color:var(--bad);font-weight:700;font-size:12.5px}
+  .lager-tbl thead{display:none}
+  .lager-tbl td.artcell{min-width:0}
+  .lager-tbl td.mgrp{display:block;padding:8px 10px}
+  .lager-tbl td.mgrp .mg{display:flex;gap:6px;align-items:flex-start}
+  .lager-tbl td.mgrp .mg .gchev{margin-top:3px}
+  .lager-tbl td.mgrp .ma{flex:1;min-width:0}
+  .lager-tbl td.mgrp .gsize{margin:5px 0 4px 21px}
+  .lager-tbl td.mgrp .mrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:21px}
+  .lager-tbl td.mgrp .mrow .btn{margin:0}
   .gsize{max-width:none}
   .profile-h{flex-wrap:wrap;padding:16px}
   .profile-h .btns{justify-content:flex-start}
@@ -303,3 +325,8 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 .verline a{color:#fff;text-decoration:none;cursor:pointer;border-bottom:1px dotted rgba(255,255,255,.5)}
 .verline a:hover{color:var(--accent)}
 @media (max-width:820px){ .verline{display:none} }
+
+/* Lager: Artikelzeile auf-/zuklappen */
+.tbl tr.grp{cursor:pointer}
+.gchev{display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:6px}
+.gchev svg{display:block}

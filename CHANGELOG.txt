@@ -1,3 +1,11 @@
+## 1.0.1
+Aktions-Spalte im Lager bündig – kein Zeilenversatz mehr
+Lager: Grössen pro Artikel standardmässig eingeklappt, Klick auf den Artikel klappt sie aus
+Lager: «Alle aufklappen» und «Alle zuklappen»
+Aufgeklappte Grössen auf Tablet und Handy ohne seitliches Scrollen
+Desktop-Icon (PNG, ICO, SVG) im Repository
+
+## 1.0.0
 Lager mit Bestand pro Grösse und Länge, Bestandsänderung mit +/−
 Mindestbestand pro Artikel und Grösse, Warnung und «Fehlende nachbestellen»
 Artikelverwaltung: anlegen, bearbeiten, löschen bzw. archivieren

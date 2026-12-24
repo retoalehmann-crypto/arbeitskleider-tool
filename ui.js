@@ -36,7 +36,7 @@ const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail
 const STATUS_BADGE = { offen: 'warn', erledigt: 'ok', bestellt: 'petrol', 'teilweise geliefert': 'warn', geliefert: 'ok', storniert: 'grey' };
 
 let route = { view: 'dashboard', param: null };
-const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagCompact: (typeof matchMedia !== 'undefined' && matchMedia('(max-width: 820px)').matches), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true };
+const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true };
 
 /* ---------- Grundgerüst ---------- */
 function toast(msg, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3600); }
@@ -318,6 +318,8 @@ function viewLager() {
   const kats = ['alle', ...new Set(S.artikel.map(a => a.kategorie).filter(Boolean))].sort();
   const grp = lagerGrouped();
   const ms = mindestStatus();
+  const sm = window.matchMedia && window.matchMedia('(max-width:820px)').matches;
+  const spanAll = sm ? 6 : 7, spanG = sm ? 2 : 3;
   let warnCount = 0;
   const blocks = grp.map(a => {
     const vars = lagerVarianten(a, bd);
@@ -326,19 +328,29 @@ function viewLager() {
     const bedarfFehl = vars.some(v => (bd[lagerKey(a.id, v.g, v.l)] || 0) > lagerBestand(a.id, v.g, v.l));
     const mine = ms.filter(x => x.a.id === a.id);
     const m = mine.length > 0;
+    const open = UI.lagOpen.has(a.id);
     if (UI.lagWarnOnly && !bedarfFehl && !m) return '';
     if (bedarfFehl || m) warnCount++;
     const chips = Object.entries(perG).sort((x, y) => variantCmp(a, { g: x[0], l: '' }, { g: y[0], l: '' })).map(([g, n]) => `<span class="gchip ${n ? '' : 'zero'}" title="Bestand Grösse ${esc(g)}"><b>${n}</b> ${esc(g === 'Einheitsgrösse' ? 'Einh.' : g)}</span>`).join('');
     const vari = vars.map(v => { const id = lagerKey(a.id, v.g, v.l); const best = lagerBestand(a.id, v.g, v.l); const b = bd[id] || 0; const lowB = b > best; const md = mindestGet(a, v.g, v.l); const lowM = md > 0 && best < md;
-      return `<tr class="sub"><td></td><td>${v.g === 'Einheitsgrösse' ? '<span class="chip">Einheitsgrösse</span>' : `<span class="chip ${best ? '' : 'empty'}">${esc(v.g)}</span>`}</td><td>${esc(v.l || '')}</td>
+      const gtxt = v.g === 'Einheitsgrösse' ? 'Einheitsgrösse' : (sm && v.l ? v.g + ' ' + v.l : v.g);
+      const btnIssue = `<button class="btn sm" data-act="lag-issue" data-id="${esc(id)}" title="An Mitarbeiter ausgeben" ${best ? '' : 'disabled'}>${ic('user')}</button>`, btnMove = `<button class="btn sm" data-act="lag-move" data-id="${esc(id)}" title="Ein-/Ausgang erfassen">${ic('edit')}</button>`;
+      if (sm) return `<tr class="sub"><td colspan="${spanAll}" class="msub"><span class="chip ${best ? '' : 'empty'}">${esc(gtxt)}</span><span class="st"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b>${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span><span class="mindlbl">${md ? `<span class="mdcell ${lowM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? ' – es fehlen ' + (md - best) + ' Stk' : ''}">${md}</span>` : '<span class="muted">Mind. –</span>'}</span>${lowB ? `<span class="fl" title="Fehlmenge (Bedarf minus Bestand)">${b - best} fehlt</span>` : ''}<span class="sp"></span><span class="nw">${btnIssue}${btnMove}</span></td></tr>`;
+      return `<tr class="sub"><td></td><td>${v.g === 'Einheitsgrösse' ? '<span class="chip">Einheitsgrösse</span>' : `<span class="chip ${best ? '' : 'empty'}">${esc(sm && v.l ? v.g + ' ' + v.l : v.g)}</span>`}</td><td>${esc(v.l || '')}</td>
       <td class="num"><span class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b style="min-width:34px;text-align:center">${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span></td>
       <td class="num">${md ? `<span class="mdcell ${lowM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? ' – es fehlen ' + (md - best) + ' Stk' : ''}">${md}</span>` : '<span class="muted">–</span>'}</td>
       <td class="num">${b || '<span class="muted">0</span>'}</td><td class="num ${lowB ? 'low' : ''}">${lowB ? b - best : ''}</td>
-      <td class="actions"><button class="btn sm" data-act="lag-issue" data-id="${esc(id)}" title="An Mitarbeiter ausgeben" ${best ? '' : 'disabled'}>${ic('user')}</button><button class="btn sm" data-act="lag-move" data-id="${esc(id)}" title="Ein-/Ausgang erfassen">${ic('edit')}</button></td></tr>`; }).join('');
-    return `<tbody class="grp-block"><tr class="grp"><td class="artcell"><b>${esc(a.name)}</b> <span class="muted small">${esc(a.code || '')}</span> ${a.aktiv === false ? '<span class="badge grey">inaktiv</span>' : ''}${m ? ` <span class="badge bad">${ic('alert', 'width="12"')} ${mine.length} Gr. unter Mindest</span>` : ''}<div class="small muted">${esc(a.kategorie || '')}${a.schnitt ? ' · ' + esc(a.schnitt) : ''} · <b>${total}</b> Stk total</div></td>
-     <td colspan="3"><div class="gsize">${chips}</div></td><td class="num">${mindCellHtml(a, ms)}</td><td></td><td></td>
-     <td class="actions">${mine.some(x => x.fehlt > 0) ? `<button class="btn sm primary" data-act="nachbestellen-one" data-id="${a.id}" title="Fehlende Stück nachbestellen">${ic('cart')}<span class="sr-lbl"> Nachbestellen</span></button>` : ''}<button class="btn sm" data-act="art-edit" data-id="${a.id}" title="Artikel bearbeiten">${ic('edit')}</button></td></tr>
-     ${UI.lagCompact ? '' : vari || `<tr class="sub"><td></td><td colspan="7" class="muted small">Keine Grössen hinterlegt.</td></tr>`}</tbody>`;
+      <td class="actions">${btnIssue}${btnMove}</td></tr>`; }).join('');
+    const chev = `<span class="gchev">${open ? ic('down', 'width="15" height="15"') : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>'}</span>`;
+    const artHtml = `<b>${esc(a.name)}</b> <span class="muted small">${esc(a.code || '')}</span> ${a.aktiv === false ? '<span class="badge grey">inaktiv</span>' : ''}${m ? ` <span class="badge bad">${ic('alert', 'width="12"')} ${mine.length} Gr. unter Mindest</span>` : ''}<div class="small muted">${esc(a.kategorie || '')}${a.schnitt ? ' · ' + esc(a.schnitt) : ''} · <b>${total}</b> Stk total</div>`;
+    const actsHtml = `${mine.some(x => x.fehlt > 0) ? `<button class="btn sm primary" data-act="nachbestellen-one" data-id="${a.id}" title="Fehlende Stück nachbestellen">${ic('cart')}<span class="sr-lbl"> Nachbestellen</span></button>` : ''}<button class="btn sm" data-act="art-edit" data-id="${a.id}" title="Artikel bearbeiten">${ic('edit')}</button>`;
+    const gtr = sm
+      ? `<tbody class="grp-block"><tr class="grp clickable ${open ? 'open' : ''}" data-act="lag-toggle" data-id="${a.id}" title="${open ? 'Grössen einklappen' : 'Grössen anzeigen'}"><td colspan="${spanAll}" class="mgrp"><div class="mg">${chev}<div class="ma">${artHtml}</div></div><div class="gsize">${chips}</div><div class="mrow">${mindCellHtml(a, ms)}<span class="sp"></span><span class="nw">${actsHtml}</span></div></td></tr>`
+      : `<tbody class="grp-block"><tr class="grp clickable ${open ? 'open' : ''}" data-act="lag-toggle" data-id="${a.id}" title="${open ? 'Grössen einklappen' : 'Grössen anzeigen'}"><td class="artcell">${chev}${artHtml}</td>
+     <td colspan="${spanG}"><div class="gsize">${chips}</div></td><td class="num">${mindCellHtml(a, ms)}</td><td></td><td></td>
+     <td class="actions">${actsHtml}</td></tr>`;
+    return `${gtr}
+     ${open ? (vari || `<tr class="sub"><td></td><td colspan="${spanAll}" class="muted small">Keine Grössen hinterlegt.</td></tr>`) : ''}</tbody>`;
   }).join('');
   const msFehl = ms.filter(x => x.fehlt > 0);
   const nArt = new Set(ms.map(x => x.a.id)).size;
@@ -346,13 +358,13 @@ function viewLager() {
   return `<div class="page">${banner}<div class="toolbar">
    <div class="search">${ic('search')}<input type="text" id="lagQ" placeholder="Artikel, Code oder Kategorie" value="${esc(UI.lagQ)}"></div>
    <select id="lagKat" data-act="lag-kat">${kats.map(k => `<option ${UI.lagKat === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
-   <div class="seg" style="margin-left:4px"><button class="${UI.lagCompact ? '' : 'on'}" data-act="lag-compact" data-v="0">Alle Grössen</button><button class="${UI.lagCompact ? 'on' : ''}" data-act="lag-compact" data-v="1">Kompakt</button></div>
+   <button class="btn sm" data-act="lag-openall">${ic('down')} Alle aufklappen</button><button class="btn sm" data-act="lag-closeall">Alle zuklappen</button>
    <label class="check small"><input type="checkbox" id="lagWarn" data-act="lag-warn" ${UI.lagWarnOnly ? 'checked' : ''}> Nur Warnungen</label>
    <div class="spacer"></div>
    <button class="btn" data-act="lag-entry">${ic('down')} Wareneingang</button>
    <button class="btn" data-act="nav" data-v="artikel" title="Artikel anlegen, bearbeiten, löschen">${ic('tag')} Artikel</button></div>
   <div class="card"><div class="tbl-wrap"><table class="tbl lager-tbl"><thead><tr><th>Artikel</th><th>Grösse</th><th>Länge</th><th class="num">Bestand</th><th class="num">Mindest</th><th class="num">Bedarf</th><th class="num">Fehlmenge</th><th></th></tr></thead>${blocks || '<tbody><tr><td colspan="8" class="empty">Keine Artikel gefunden.</td></tr></tbody>'}</table></div></div>
-  <div class="small muted mt1">${grp.length} Artikel · ${S.lager.reduce((a, l) => a + l.bestand, 0)} Stk im Lager · ${warnCount} Artikel mit Warnung · „Bedarf“ = Anzahl aktive Mitarbeiter mit dieser Grösse, „Fehlmenge“ = Bedarf minus Bestand</div></div>`;
+  <div class="small muted mt1">${grp.length} Artikel · ${S.lager.reduce((a, l) => a + l.bestand, 0)} Stk im Lager · Artikel anklicken für die Grössen · ${warnCount} Artikel mit Warnung · „Bedarf“ = Anzahl aktive Mitarbeiter mit dieser Grösse, „Fehlmenge“ = Bedarf minus Bestand</div></div>`;
 }
 /* Mindestbestände pro Grösse */
 function openMindest(aid) {
@@ -684,7 +696,7 @@ function viewHilfe() {
   <h3>Excel-Datenbank</h3><p>Das Tool ist eine lokale HTML-Datei und läuft ohne Internet. Alle Daten liegen in einer Excel-Datei (<code>.xlsx</code>), die als Datenbank dient. Beim Start wird die zuletzt verbundene Datei automatisch eingelesen, sobald Sie den Zugriff mit „Zulassen“ bestätigen. Änderungen werden laufend im Browser zwischengespeichert; mit <span class="kbd">Strg+S</span> oder „Speichern“ werden sie in die Excel-Datei geschrieben. Legen Sie die Excel-Datei am besten neben dem Tool ab, z. B. in einem Ordner „Arbeitskleider“ auf dem PC oder einem synchronisierten Netzlaufwerk.</p>
   <h3>Mitarbeiter</h3><p>Unter „Mitarbeiter“ legen Sie neue Mitarbeiter an und pflegen deren Grössen. Über „Als inaktiv setzen“ werden ausgetretene Mitarbeiter deaktiviert; sie bleiben mit ihrer Historie erhalten, erscheinen aber nicht mehr im Bestellformular. Grössenänderungen werden automatisch in der Grössenhistorie protokolliert.</p>
   <h3>Artikel</h3><p>Unter „Artikel“ legen Sie Artikel an, bearbeiten oder löschen sie. Löschen Sie einen Artikel, der in Bestellungen oder Ausgaben vorkommt, wird er stattdessen archiviert: Er verschwindet aus den Listen, der Verlauf bleibt erhalten. Archivierte Artikel können wieder aktiviert werden. Mindestbestände, Grössen, Kategorie und Schnitt pflegen Sie im Formular „Artikel bearbeiten“.</p>
-  <h3>Lager</h3><p>Das Lager zeigt jeden Artikel mit dem Bestand pro Grösse und Länge (Standardansicht „Alle Grössen“). In der Artikelzeile sehen Sie die Übersicht aller Grössen und den Gesamtbestand. „Kompakt“ zeigt nur die Artikel mit Grössenübersicht. Bestände ändern Sie mit +/−, über „Wareneingang“ (nach Lieferung) oder „Bestandskorrektur“ (z. B. Inventur). „Bedarf“ zeigt, wie viele aktive Mitarbeiter diese Grösse benötigen.</p>
+  <h3>Lager</h3><p>Das Lager zeigt die Artikel als übersichtliche Liste mit dem Bestand jeder Grösse. Klicken Sie auf einen Artikel, werden die Grössen mit Bestand pro Grösse und Länge ausgeklappt; ein weiterer Klick klappt sie wieder ein. „Alle aufklappen“ zeigt sämtliche Grössen auf einmal. Bestände ändern Sie mit +/−, über „Wareneingang“ (nach Lieferung) oder „Bestandskorrektur“ (z. B. Inventur). „Bedarf“ zeigt, wie viele aktive Mitarbeiter diese Grösse benötigen.</p>
   <h3>Mindestbestand</h3><p>Für Standardartikel, die immer an Lager sein müssen, klicken Sie in der Lagerliste oder unter „Artikel“ auf „Mindestbestand festlegen“. Dort legen Sie pro Grösse (bei Hosen zusätzlich pro Länge) die Mindestmenge fest, z. B. M: 1 und L: 1. Sinkt der Gesamtbestand darunter, erscheint beim Öffnen des Tools eine Meldung, ein rotes Abzeichen beim Menü „Lager“, ein Banner im Lager und ein Hinweis auf der Übersicht. Mit „Fehlende nachbestellen“ erstellt das Tool mit einem Klick eine Lagerbestellung mit den fehlenden Stück – als PDF und Mail-Entwurf an den Lieferanten. Bereits offene Lagerbestellungen werden angerechnet, es wird also nicht doppelt bestellt.</p>
   <h3>Bestellung</h3><p>Mitarbeiter und Artikel wählen – Grösse und Länge werden aus dem Profil vorbelegt. Das Tool zeigt live, wie viele Stück aus dem Lager kommen und wie viele bestellt werden müssen. Beim Abschliessen wird der Lagerbestand reduziert, die Ausgabe beim Mitarbeiter eingetragen und eine Bestellnummer (AK-Jahr-Nummer) vergeben.</p>
   <h3>PDF und E-Mail</h3><ul><li><b>Bestellung (PDF)</b>: Liste der zu bestellenden Artikel für den Lieferanten.</li><li><b>Ausgabeliste (PDF)</b>: pro Mitarbeiter mit Unterschriftsfeld.</li><li><b>Mail</b>: öffnet eine .eml-Datei mit PDF-Anhang im Standard-Mailprogramm (Outlook). Die Mail wird nicht automatisch versendet.</li></ul>
@@ -753,8 +765,9 @@ document.addEventListener('click', async e => {
     case 'imp-run': runImport(); return;
     case 'ma-order': { e.stopPropagation(); const m = MA(id); if (m && m.status !== 'aktiv') { toast('Mitarbeiter ist inaktiv', 'warn'); return; } UI.addMa = id; UI.addArt = ''; go('bestellen'); return; }
     case 'ma-status': if (e.target.dataset.s) { UI.maStatus = e.target.dataset.s; render(); } return;
-    case 'lag-toggle': { UI.expanded.has(id) ? UI.expanded.delete(id) : UI.expanded.add(id); render(); return; }
-    case 'lag-compact': UI.lagCompact = el.dataset.v === '1'; render(); return;
+    case 'lag-toggle': { if (UI.lagOpen.has(id)) UI.lagOpen.delete(id); else UI.lagOpen.add(id); render(); return; }
+    case 'lag-openall': lagerGrouped().forEach(a => UI.lagOpen.add(a.id)); render(); return;
+    case 'lag-closeall': UI.lagOpen.clear(); render(); return;
     case 'lag-mind': openMindest(id); return;
     case 'mind-save': saveMindest(id, false); return;
     case 'mind-clear': saveMindest(id, true); return;
