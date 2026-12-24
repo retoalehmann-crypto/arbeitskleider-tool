@@ -3,7 +3,7 @@
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.8', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.9', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -36,7 +36,7 @@ function normalisiereLaengen(s) {
     (s.mitarbeiter || []).forEach(ma => { Object.values(ma.groessen || {}).forEach(v => { if (v && v.l) v.l = ''; }); });
   });
 }
-function typLabel(t) { return ({ textil: 'Textilgrösse', hose: 'Hose mit Länge', shorts: 'Hose/Shorts', latzhose: 'Latzhose', hut: 'Hut (cm)', einheit: 'Einheitsgrösse' })[t] || t; }
+function typLabel(t) { return ({ textil: 'Textilgrösse', hose: 'Hose mit Länge', hoseS: 'Hose ohne Länge', shorts: 'Hose/Shorts', latzhose: 'Latzhose', hut: 'Hut (cm)', einheit: 'Einheitsgrösse' })[t] || t; }
 
 function groesseSortIdx(a, g) { const l = artikelGroessen(a); const i = l.indexOf(g); return i >= 0 ? i : 999; }
 function variantCmp(art, x, y) {
@@ -133,10 +133,10 @@ function migrate(s) {
 }
 function freshStartState() {
   const s = emptyState();
-  s.artikel = START_DATA.artikel.map(a => ({ ...a, aktiv: true }));
-  s.mitarbeiter = START_DATA.mitarbeiter.map(m => ({ id: m.id, nachname: m.nachname, vorname: m.vorname, funktion: m.funktion, status: 'aktiv', eintritt: '', austritt: '', bemerkung: m.bemerkung || '', groessen: {}, erstellt: nowIso() }));
+  s.artikel = ((START_DATA && START_DATA.artikel) || []).map(a => ({ ...a, aktiv: true }));
+  s.mitarbeiter = ((START_DATA && START_DATA.mitarbeiter) || []).map(m => ({ id: m.id, nachname: m.nachname, vorname: m.vorname, funktion: m.funktion, status: 'aktiv', eintritt: '', austritt: '', bemerkung: m.bemerkung || '', groessen: {}, erstellt: nowIso() }));
   s.zaehler.mitarbeiter = s.mitarbeiter.length;
-  s.protokoll.unshift({ zeit: nowIso(), aktion: 'Datenbank erstellt', detail: 'Startdaten: Mitarbeiterliste Tierpflege (89 Personen, Stand 12.2026). Grössen noch nicht erfasst (Bedarf 0), Lagerbestand 0' });
+  s.protokoll.unshift({ zeit: nowIso(), aktion: 'Datenbank erstellt', detail: 'Leere Datenbank angelegt – Artikel und Mitarbeiter werden in der Excel-Datei verwaltet.' });
   return s;
 }
 function nextMaId() { let n = S.zaehler.mitarbeiter || 0; let id; do { n++; id = 'M-' + pad(n, 3); } while (S.mitarbeiter.some(m => m.id === id)); S.zaehler.mitarbeiter = n; return id; }
@@ -175,6 +175,209 @@ function sheetFromRows(wb, name, headers, rows, widths, opts = {}) {
   return ws;
 }
 
+/* ---------- Statistik ----------
+   Alle Werte werden aus den Daten der Excel-Datenbank berechnet. Im Tool selbst
+   sind keine Statistikdaten hinterlegt; beim Speichern wird das Blatt „Statistik“ neu geschrieben. */
+const ST_RANG = { XS: 1, S: 2, M: 3, L: 4, XL: 5, '2XL': 6, '3XL': 7, '4XL': 8, '5XL': 9, '6XL': 10 };
+const ST_RANG_LBL = { 1: 'XS', 2: 'S', 3: 'M', 4: 'L', 5: 'XL', 6: '2XL', 7: '3XL', 8: '4XL', 9: '5XL', 10: '6XL' };
+const ST_MONAT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const ST_QUART = ['Q1 (Jan–Mär)', 'Q2 (Apr–Jun)', 'Q3 (Jul–Sep)', 'Q4 (Okt–Dez)'];
+function stJahrM(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})/); return m ? { j: m[1], m: m[2] } : null; }
+function stRang(g) {
+  const s = String(g || '').trim().replace(/\s+/g, '').toUpperCase();
+  if (!s || s === 'EINHEITSGRÖSSE') return s ? { r: 0, einheit: true } : null;
+  if (/^\d+(\.\d+)?$/.test(s)) return { r: parseFloat(s), txt: false };
+  const rg = s.match(/^(\d+)-(\d+)$/); if (rg) return { r: (parseFloat(rg[1]) + parseFloat(rg[2])) / 2, txt: false };
+  if (ST_RANG[s]) return { r: ST_RANG[s], txt: true };
+  return null;
+}
+function stGueltigBest(s) { const storno = new Set(s.bestellungen.filter(b => b.status === 'storniert').map(b => b.nr)); return { storno, bMap: Object.fromEntries(s.bestellungen.map(b => [b.nr, b])) }; }
+function stPosDatum(p, bMap) { return p.datum || (bMap[p.nr] && bMap[p.nr].datum) || ''; }
+function stJahre(s) {
+  const { storno, bMap } = stGueltigBest(s);
+  const set = new Set();
+  s.ausgaben.forEach(a => { const j = stJahrM(a.datum); if (j) set.add(j.j); });
+  s.positionen.forEach(p => { if (storno.has(p.nr)) return; const j = stJahrM(stPosDatum(p, bMap)); if (j) set.add(j.j); });
+  s.bestellungen.forEach(b => { if (b.status === 'storniert') return; const j = stJahrM(b.datum); if (j) set.add(j.j); });
+  return [...set].sort().reverse();
+}
+/* Grössen eines Artikels bei aktiven Mitarbeitern: Verteilung, ausreisser-robuste Ø-Grösse, häufigste Grösse */
+function stGroessen(s, aid) {
+  const a = s.artikel.find(y => y.id === aid) || {};
+  const cnt = {}; const txtW = [], numW = []; let einh = 0;
+  s.mitarbeiter.filter(m => m.status === 'aktiv').forEach(m => {
+    const v = m.groessen && m.groessen[aid]; if (!v || !v.g) return;
+    cnt[v.g] = (cnt[v.g] || 0) + 1;
+    const r = stRang(v.g);
+    if (!r) return;
+    if (r.einheit) einh++;
+    else if (r.txt) txtW.push(r.r);
+    else numW.push(r.r);
+  });
+  const liste = Object.entries(cnt).map(([g, k]) => ({ g, k })).sort((x, y) => variantCmp(a, x, y));
+  let avg = null, avgR = null, sonder = 0;
+  const n = txtW.length + numW.length + einh;
+  if (einh && !txtW.length && !numW.length) {
+    avg = 'Einheitsgrösse';
+  } else if (txtW.length >= numW.length && txtW.length) {
+    const ar = txtW.reduce((t, x) => t + x, 0) / txtW.length;
+    avgR = Math.round(ar * 10) / 10;
+    const z = Math.max(1, Math.min(10, Math.round(ar)));
+    avg = ST_RANG_LBL[z] || String(z);
+  } else if (numW.length) {
+    /* Bei Konfektionsgrössen (z. B. 44–62) verzerren einzelne Lang-/Sondergrössen (z. B. 112, 208) das Mittel */
+    const std = numW.filter(x => x >= 20 && x <= 70);
+    const basis = (std.length >= numW.length * 0.7 && std.length < numW.length) ? std : numW;
+    sonder = numW.length - basis.length;
+    const ar = basis.reduce((t, x) => t + x, 0) / basis.length;
+    avgR = Math.round(ar * 10) / 10;
+    const zahlen = artikelGroessen(a).filter(g => /^\d+$/.test(g)).map(Number).filter(x => !sonder || (x >= 20 && x <= 70));
+    avg = zahlen.length ? String(zahlen.reduce((b, x) => Math.abs(x - ar) < Math.abs(b - ar) ? x : b, zahlen[0])) : String(Math.round(ar));
+  }
+  const hfg = liste.slice().sort((x, y) => y.k - x.k || variantCmp(a, x, y))[0];
+  return { cnt, liste, n, avg, avgR, sonder, hfg: hfg ? hfg.g : '', anzahl: liste.reduce((t, x) => t + x.k, 0) };
+}
+function statistikData(s, jahr = '', basis = 'auto') {
+  jahr = String(jahr || '');
+  const { storno, bMap } = stGueltigBest(s);
+  const imJ = d => !jahr || String(d || '').startsWith(jahr);
+  const aus = s.ausgaben.filter(a => imJ(a.datum));
+  const bst = s.bestellungen.filter(b => b.status !== 'storniert' && imJ(b.datum));
+  const pos = s.positionen.filter(p => !storno.has(p.nr) && imJ(stPosDatum(p, bMap)));
+  const art = id => s.artikel.find(a => a.id === id) || { name: id, code: '', kategorie: '' };
+  const maOf = id => s.mitarbeiter.find(m => m.id === id) || null;
+  const maAktiv = s.mitarbeiter.filter(m => m.status === 'aktiv');
+  const stk = {}, stkP = {}, stkProf = {};
+  aus.forEach(a => { stk[a.aid] = (stk[a.aid] || 0) + (Number(a.menge) || 0); });
+  pos.forEach(p => { stkP[p.aid] = (stkP[p.aid] || 0) + (Number(p.bestellt) || 0); });
+  maAktiv.forEach(m => Object.entries(m.groessen || {}).forEach(([aid, v]) => { if (v && v.g) stkProf[aid] = (stkProf[aid] || 0) + 1; }));
+  const top = obj => Object.entries(obj).filter(([, n]) => n > 0).map(([id, n]) => ({ id, name: art(id).name, stk: n })).sort((a, b) => b.stk - a.stk || a.name.localeCompare(b.name, 'de'));
+  const topAus = top(stk).slice(0, 10), topBest = top(stkP).slice(0, 10), topProf = top(stkProf).slice(0, 10);
+  let groessenBasis = basis;
+  if (!['ausgaben', 'bestellt', 'profile'].includes(groessenBasis)) groessenBasis = topAus.length ? 'ausgaben' : (topBest.length ? 'bestellt' : 'profile');
+  const beliebt = groessenBasis === 'ausgaben' ? topAus : (groessenBasis === 'bestellt' ? topBest : topProf);
+  const groessenTop = beliebt.slice(0, 10).map(x => ({ ...x, ...stGroessen(s, x.id) }));
+  /* Monatsverlauf: gewähltes Jahr (Jan–Dez) oder letzte 12 Monate */
+  const monate = [];
+  if (jahr) ST_MONAT.forEach((m, i) => monate.push({ key: jahr + '-' + pad(i + 1), lbl: m, jahr, stk: 0, best: 0 }));
+  else { const now = new Date(); for (let i = 11; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); monate.push({ key: d.getFullYear() + '-' + pad(d.getMonth() + 1), lbl: ST_MONAT[d.getMonth()], jahr: String(d.getFullYear()), stk: 0, best: 0 }); } }
+  aus.forEach(a => { const j = stJahrM(a.datum); if (!j) return; const m = monate.find(x => x.key === j.j + '-' + j.m); if (m) m.stk += Number(a.menge) || 0; });
+  pos.forEach(p => { const j = stJahrM(stPosDatum(p, bMap)); if (!j) return; const m = monate.find(x => x.key === j.j + '-' + j.m); if (m) m.best += Number(p.bestellt) || 0; });
+  /* Saison / Quartale Q1–Q4 */
+  const quartale = ST_QUART.map((lbl, i) => ({ q: i + 1, lbl, stk: 0, best: 0 }));
+  aus.forEach(a => { const j = stJahrM(a.datum); if (j) quartale[Math.floor((parseInt(j.m, 10) - 1) / 3)].stk += Number(a.menge) || 0; });
+  pos.forEach(p => { const j = stJahrM(stPosDatum(p, bMap)); if (j) quartale[Math.floor((parseInt(j.m, 10) - 1) / 3)].best += Number(p.bestellt) || 0; });
+  /* Jahresvergleich (immer alle Jahre) */
+  const jahreStat = stJahre(s).map(j => ({
+    jahr: j,
+    stk: s.ausgaben.filter(a => String(a.datum).startsWith(j)).reduce((t, a) => t + (Number(a.menge) || 0), 0),
+    buch: s.ausgaben.filter(a => String(a.datum).startsWith(j)).length,
+    best: s.positionen.filter(p => !storno.has(p.nr) && String(stPosDatum(p, bMap)).startsWith(j)).reduce((t, p) => t + (Number(p.bestellt) || 0), 0),
+    bestellungen: s.bestellungen.filter(b => b.status !== 'storniert' && String(b.datum).startsWith(j)).length
+  }));
+  /* Auswertung nach Kategorie */
+  const katMap = {};
+  const katEntry = k => { const n = k || 'Ohne Kategorie'; return katMap[n] || (katMap[n] = { kat: n, aus: 0, best: 0, lager: 0, profile: 0, artikel: 0 }); };
+  s.artikel.filter(a => a.aktiv !== false).forEach(a => { katEntry(a.kategorie).artikel++; });
+  aus.forEach(a => { katEntry(art(a.aid).kategorie).aus += Number(a.menge) || 0; });
+  pos.forEach(p => { katEntry(art(p.aid).kategorie).best += Number(p.bestellt) || 0; });
+  s.lager.forEach(l => { if (l.bestand > 0) katEntry(art(l.aid).kategorie).lager += Number(l.bestand) || 0; });
+  Object.entries(stkProf).forEach(([aid, n]) => { katEntry(art(aid).kategorie).profile += n; });
+  const kategorien = Object.values(katMap).sort((a, b) => b.aus - a.aus || b.best - a.best || b.profile - a.profile || a.kat.localeCompare(b.kat, 'de'));
+  /* Lagerquote: Anteil der direkt ab Lager bedienten Mitarbeiter-Anforderungen */
+  const direktAus = aus.filter(a => a.quelle === 'lager').reduce((t, a) => t + (Number(a.menge) || 0), 0);
+  const posMa = pos.filter(p => p.mid !== LAGER_MID);
+  const posLager = posMa.reduce((t, p) => t + (Number(p.ausLager) || 0), 0);
+  const posBest = posMa.reduce((t, p) => t + (Number(p.bestellt) || 0), 0);
+  const abLager = Math.max(posLager, direktAus);
+  const lagerQuote = (abLager + posBest) > 0 ? Math.round(abLager / (abLager + posBest) * 100) : null;
+  /* Lagerbestand ohne aktuellen Mitarbeiter-Bedarf (Ladenhüter / Überbestand-Hinweis) */
+  const bdKeys = new Set();
+  maAktiv.forEach(m => Object.entries(m.groessen || {}).forEach(([aid, v]) => { if (v && v.g) bdKeys.add(lagerKey(aid, v.g, v.l)); }));
+  const ladenhueter = s.lager.filter(l => (l.bestand || 0) > 0 && !bdKeys.has(lagerKey(l.aid, l.g, l.l)))
+    .map(l => ({ aid: l.aid, name: art(l.aid).name, g: l.g, l: l.l || '', bestand: l.bestand }))
+    .sort((a, b) => b.bestand - a.bestand || a.name.localeCompare(b.name, 'de'));
+  /* Grössenwechsel (Historie) */
+  const histImJ = s.groessenhistorie.filter(h => imJ(h.datum) && h.alt && h.neu && h.neu !== 'zurückgesetzt').length;
+  /* Ausgaben pro Mitarbeiter und pro Funktion */
+  const ma = {};
+  aus.forEach(a => { const o = ma[a.mid] = ma[a.mid] || { id: a.mid, name: a.name || maName(maOf(a.mid)), stk: 0, buch: 0 }; o.stk += Number(a.menge) || 0; o.buch++; });
+  const topMa = Object.values(ma).map(o => { const m = maOf(o.id) || {}; return { ...o, funktion: m.funktion || '', status: m.status || '' }; }).sort((a, b) => b.stk - a.stk).slice(0, 10);
+  const fn = {};
+  Object.values(ma).forEach(o => { const m = maOf(o.id) || {}; const f = m.funktion || 'ohne Funktion'; const e = fn[f] = fn[f] || { funktion: f, ma: 0, stk: 0 }; e.stk += o.stk; e.ma++; });
+  const funktionen = Object.values(fn).sort((a, b) => b.stk - a.stk);
+  /* Grössenverteilung aller aktiven Mitarbeiter (alle Artikel) */
+  const gv = {};
+  maAktiv.forEach(m => Object.values(m.groessen || {}).forEach(v => { if (v && v.g) gv[v.g] = (gv[v.g] || 0) + 1; }));
+  const grVerteilung = Object.entries(gv).map(([g, k]) => ({ g, k })).sort((x, y) => {
+    const rx = stRang(x.g), ry = stRang(y.g);
+    const ox = !rx ? 3 : rx.txt ? 0 : rx.einheit ? 2 : 1, oy = !ry ? 3 : ry.txt ? 0 : ry.einheit ? 2 : 1;
+    if (ox !== oy) return ox - oy;
+    if (rx && ry && rx.r !== ry.r) return rx.r - ry.r;
+    return String(x.g).localeCompare(String(y.g), 'de', { numeric: true });
+  });
+  /* Mindestbestand-Count unabhängig von globalem S */
+  let mindestN = 0;
+  s.artikel.filter(a => a.aktiv !== false).forEach(a => mindestEintraege(a).forEach(x => { const b = s.lager.filter(l => l.aid === a.id && l.g === x.g && (l.l || '') === x.l).reduce((t, l) => t + (l.bestand || 0), 0); if (b < x.n) mindestN++; }));
+  /* Artikelgesamtreihe für Tabelle/Export */
+  const ids = new Set([...Object.keys(stk), ...Object.keys(stkP), ...Object.keys(stkProf)]);
+  const artikelReihe = [...ids].map(id => ({ id, name: art(id).name, code: art(id).code || '', kat: art(id).kategorie || '', stk: stk[id] || 0, best: stkP[id] || 0, ...stGroessen(s, id) })).sort((a, b) => b.stk - a.stk || b.best - a.best || b.anzahl - a.anzahl || a.name.localeCompare(b.name, 'de'));
+  const letzte = s.ausgaben.slice().sort((a, b) => String(b.datum).localeCompare(String(a.datum)))[0] || null;
+  const ausStk = aus.reduce((t, a) => t + (Number(a.menge) || 0), 0);
+  return {
+    jahr, jahre: stJahre(s), monate, quartale, jahreStat, topAus, topBest, topProf, groessenTop, groessenBasis, kategorien, ladenhueter, topMa, funktionen, grVerteilung, artikelReihe, letzte,
+    kpi: {
+      ausStk, ausBuch: aus.length,
+      ausProMa: maAktiv.length ? Math.round(ausStk / maAktiv.length * 10) / 10 : 0,
+      bestStk: pos.reduce((t, p) => t + (Number(p.bestellt) || 0), 0), bestellungen: bst.length,
+      offen: bst.filter(b => ['offen', 'bestellt', 'teilweise geliefert'].includes(b.status)).length,
+      artikelAktiv: s.artikel.filter(a => a.aktiv !== false).length,
+      maAktiv: maAktiv.length, maMitGroessen: maAktiv.filter(m => Object.keys(m.groessen || {}).length).length,
+      groessenEintraege: maAktiv.reduce((t, m) => t + Object.keys(m.groessen || {}).length, 0),
+      anzahlArtAus: Object.keys(stk).length, anzahlMaAus: Object.keys(ma).length,
+      staerkster: topAus[0] || null, staerksterProf: topProf[0] || null,
+      maxMonat: monate.reduce((b, m) => m.stk > b.stk ? m : b, { stk: -1 }) || null,
+      lagerQuote, abLager, posBest, histImJ,
+      ladenhueterStk: ladenhueter.reduce((t, x) => t + x.bestand, 0),
+      mindest: mindestN, lager: s.lager.reduce((t, l) => t + (l.bestand || 0), 0)
+    }
+  };
+}
+function statistikBlatt(wb, s) {
+  const st = statistikData(s, '');
+  const ws = wb.addWorksheet('Statistik', { views: [{ showGridLines: false }] });
+  ws.getCell('A1').value = 'Statistik'; ws.getCell('A1').font = { bold: true, size: 18, color: { argb: 'FF005C59' } };
+  ws.getCell('A2').value = 'Diese Auswertung wird beim Speichern im Tool aus den Daten dieser Datei berechnet und hier abgelegt. Sie ist eine Momentaufnahme – massgebend sind die Blätter Ausgaben, Bestellpositionen, Bestellungen und Grössen.'; ws.getCell('A2').font = { italic: true, color: { argb: 'FF6C757D' } };
+  ws.getCell('A3').value = 'Berechnet am'; ws.getCell('A3').font = { bold: true }; ws.getCell('B3').value = new Date().toLocaleString('de-CH');
+  let y = 5;
+  const titel = t => { ws.getCell('A' + y).value = t; ws.getCell('A' + y).font = { bold: true, size: 13, color: { argb: 'FF005C59' } }; y++; };
+  const tabelle = (headers, rows) => {
+    const hr = ws.getRow(y); headers.forEach((h, i) => { const c = hr.getCell(i + 1); c.value = h; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = XL_STYLE.head; c.border = XL_BORDER; c.alignment = { vertical: 'middle', wrapText: true }; });
+    y++;
+    rows.forEach((r, ri) => { const row = ws.getRow(y); r.forEach((v, i) => { const c = row.getCell(i + 1); c.value = v === '' ? null : v; c.border = XL_BORDER; c.alignment = { vertical: 'middle' }; if (ri % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAFBFB' } }; }); y++; });
+    y += 2;
+  };
+  const k = st.kpi;
+  titel('Kennzahlen (alle Jahre)');
+  tabelle(['Kennzahl', 'Wert'], [['Ausgaben an Mitarbeiter (Stk)', k.ausStk], ['Ausgaben-Buchungen', k.ausBuch], ['Ø Ausgaben pro aktivem Mitarbeiter', k.ausProMa], ['Bestellt (Stk, ohne Storno)', k.bestStk], ['Bestellungen', k.bestellungen], ['davon offen', k.offen], ['Lagerquote (direkt ab Lager)', k.lagerQuote !== null ? k.lagerQuote + ' %' : '–'], ['Aktive Mitarbeiter', k.maAktiv], ['Aktive Mitarbeiter mit Grössen', k.maMitGroessen], ['Grösseneinträge aktiv', k.groessenEintraege], ['Artikel im Sortiment (aktiv)', k.artikelAktiv], ['Lagerbestand gesamt (Stk)', k.lager], ['Lagerbestand ohne aktiven Bedarf (Stk)', k.ladenhueterStk], ['Grössen unter Mindestbestand', k.mindest], ['Meist benutzter Artikel', k.staerkster ? k.staerkster.name + ' (' + k.staerkster.stk + ' Stk)' : '–']]);
+  titel('Zeitraum: Ausgaben und Bestellungen');
+  const zr = [['Gesamt (alle Jahre)', st.kpi.ausStk, st.kpi.ausBuch, st.kpi.bestStk, st.kpi.bestellungen], ...st.jahreStat.map(j => [j.jahr, j.stk, j.buch, j.best, j.bestellungen]), ...st.monate.filter(m => m.stk || m.best).map(m => [m.lbl + ' ' + m.jahr, m.stk, '', m.best, ''])];
+  tabelle(['Zeitraum', 'Ausgaben (Stk)', 'Ausgaben (Buchungen)', 'Bestellt (Stk)', 'Bestellungen'], zr);
+  titel('Saison / Quartale (alle Jahre)');
+  tabelle(['Quartal', 'Ausgaben (Stk)', 'Bestellt (Stk)'], st.quartale.map(q => [q.lbl, q.stk, q.best]));
+  titel('Kategorien');
+  tabelle(['Kategorie', 'Aktive Artikel', 'Ausgaben (Stk)', 'Bestellt (Stk)', 'Lager (Stk)', 'Mitarbeiterprofile'], st.kategorien.length ? st.kategorien.map(c => [c.kat, c.artikel, c.aus, c.best, c.lager, c.profile]) : [['–', '', '', '', '', '']]);
+  titel('Artikel (sortiert nach Ausgaben)');
+  tabelle(['Artikel-ID', 'Artikel', 'Artikelcode', 'Ausgaben (Stk)', 'Bestellt (Stk)', 'Grössen bei aktiven MA', 'Ø-Grösse', 'Häufigste Grösse', 'Grössenverteilung'], st.artikelReihe.length ? st.artikelReihe.map(a => [a.id, a.name, a.code, a.stk, a.best, a.anzahl, a.avg || '', a.hfg || '', a.liste.map(x => x.g + ': ' + x.k).join(', ')]) : [['–', 'Noch keine Artikel vorhanden', '', '', '', '', '', '', '']]);
+  titel('Mitarbeiter (Ausgaben im Zeitraum aller Jahre)');
+  const maAlle = s.mitarbeiter.map(m => { const a = s.ausgaben.filter(x => x.mid === m.id); return [m.id, maName(m), m.funktion || '', m.status, a.reduce((t, x) => t + (Number(x.menge) || 0), 0), a.length]; }).filter(r => r[4] > 0).sort((a, b) => b[4] - a[4]);
+  tabelle(['Mitarbeiter-ID', 'Mitarbeiter', 'Funktion', 'Status', 'Ausgaben (Stk)', 'Buchungen'], maAlle.length ? maAlle : [['–', 'Noch keine Ausgaben erfasst', '', '', '', '']]);
+  titel('Grössenverteilung (aktive Mitarbeiter, alle Artikel)');
+  tabelle(['Grösse', 'Anzahl Einträge'], st.grVerteilung.length ? st.grVerteilung.map(x => [x.g, x.k]) : [['–', '']]);
+  [22, 40, 16, 15, 15, 14, 12, 14, 40].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  return ws;
+}
+
 async function exportWorkbook(state) {
   const s = state;
   const wb = new ExcelJS.Workbook();
@@ -195,7 +398,7 @@ async function exportWorkbook(state) {
     ['Artikel aktiv / total', aktArt.length + ' / ' + s.artikel.length],
     ['Lagerpositionen', s.lager.filter(l => l.bestand > 0).length],
     ['Lagerbestand gesamt (Stk)', s.lager.reduce((a, l) => a + (l.bestand || 0), 0)],
-    ['Grössen unter Mindestbestand', (function () { const out = []; S.artikel.filter(a => a.aktiv !== false).forEach(a => mindestEintraege(a).forEach(x => { const b = S.lager.filter(l => l.aid === a.id && l.g === x.g && (l.l || '') === x.l).reduce((t, l) => t + (l.bestand || 0), 0); if (b < x.n) out.push(1); })); return out.length; })()],
+    ['Grössen unter Mindestbestand', (function () { const out = []; s.artikel.filter(a => a.aktiv !== false).forEach(a => mindestEintraege(a).forEach(x => { const b = s.lager.filter(l => l.aid === a.id && l.g === x.g && (l.l || '') === x.l).reduce((t, l) => t + (l.bestand || 0), 0); if (b < x.n) out.push(1); })); return out.length; })()],
     ['Bestellungen', s.bestellungen.length],
     ['Ausgaben', s.ausgaben.reduce((a, x) => a + x.menge, 0) + ' Stk in ' + s.ausgaben.length + ' Buchungen']
   ];
@@ -205,7 +408,7 @@ async function exportWorkbook(state) {
   ov.getCell(yy++, 1).value = 'Blätter dieser Datenbank'; ov.getCell(yy - 1, 1).font = { bold: true, size: 13, color: { argb: 'FF005C59' } };
   [['Mitarbeiter', 'Übersicht aller Mitarbeiter mit Grössen pro Artikel (zum Lesen und Drucken).'], ['Grössen', 'Detaildaten: eine Zeile pro Mitarbeiter und Artikel (wird beim Laden verwendet).'], ['Lager', 'Lagerbestand je Artikel, Grösse und Länge inkl. Bedarf und fehlenden Stück zum Mindestbestand. Mindestbestände stehen im Blatt Artikel.'],
     ['Ausgaben', 'Chronologisches Protokoll aller Ausgaben an Mitarbeiter.'], ['Bestellungen', 'Bestellungen mit Status und Summen.'], ['Bestellpositionen', 'Alle Positionen der Bestellungen inkl. Mengen aus Lager / Bestellung.'],
-    ['Grössenhistorie', 'Protokoll der Grössenänderungen.'], ['Protokoll', 'Änderungsprotokoll des Tools.']].forEach(r => { ov.getCell(yy, 1).value = r[0]; ov.getCell(yy, 1).font = { bold: true }; ov.getCell(yy, 2).value = r[1]; yy++; });
+    ['Grössenhistorie', 'Protokoll der Grössenänderungen.'], ['Protokoll', 'Änderungsprotokoll des Tools.'], ['Statistik', 'Auswertung: meist benutzte Artikel, Top 10 bestellt, Durchschnittsgrössen, Jahres- und Monatsvergleich. Wird beim Speichern neu berechnet.']].forEach(r => { ov.getCell(yy, 1).value = r[0]; ov.getCell(yy, 1).font = { bold: true }; ov.getCell(yy, 2).value = r[1]; yy++; });
 
   /* Artikel */
   const aws = sheetFromRows(wb, 'Artikel', ['Artikel-ID', 'Artikel', 'Artikelcode', 'Kategorie', 'Schnitt', 'Grössentyp', 'Grössen', 'Aktiv', 'Mindestbestände (Grösse: Stk)'], arts.map(a => [a.id, a.name, a.code || '', a.kategorie || '', a.schnitt || '', a.typ || 'textil', a.groessen || '', a.aktiv === false ? 'nein' : 'ja', mindestText(a)]), [10, 40, 16, 16, 14, 14, 60, 7, 46], { rowStyle: row => { if (row.getCell(9).value) { row.getCell(9).font = { bold: true, color: { argb: 'FF005C59' } }; } } });
@@ -256,6 +459,9 @@ async function exportWorkbook(state) {
   /* Protokoll */
   sheetFromRows(wb, 'Protokoll', ['Zeitpunkt', 'Aktion', 'Details'], s.protokoll.map(p => [new Date(p.zeit), p.aktion, p.detail || '']), [18, 26, 90], { zebra: true });
   const pw = wb.getWorksheet('Protokoll'); pw.getColumn(1).numFmt = 'DD.MM.YYYY HH:MM';
+
+  /* Statistik (wird beim Speichern aus den Daten dieser Datei berechnet) */
+  statistikBlatt(wb, s);
   return wb.xlsx.writeBuffer();
 }
 

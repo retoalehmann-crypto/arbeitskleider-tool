@@ -25,18 +25,19 @@ const ICON = {
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
   tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
   refresh: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>'
 };
 const ic = (n, s = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${s}>${ICON[n] || ''}</svg>`;
 
 const NAV = [
-  ['dashboard', 'dash', 'Übersicht'], ['mitarbeiter', 'users', 'Mitarbeiter'], ['lager', 'box', 'Lager'], ['artikel', 'tag', 'Artikel'], ['bestellen', 'cart', 'Bestellen'], ['bestellungen', 'list', 'Bestellungen'], ['daten', 'db', 'Daten & Excel'], ['hilfe', 'help', 'Hilfe']
+  ['dashboard', 'dash', 'Übersicht'], ['mitarbeiter', 'users', 'Mitarbeiter'], ['lager', 'box', 'Lager'], ['artikel', 'tag', 'Artikel'], ['bestellen', 'cart', 'Bestellen'], ['bestellungen', 'list', 'Bestellungen'], ['statistik', 'chart', 'Statistik'], ['daten', 'db', 'Daten & Excel'], ['hilfe', 'help', 'Hilfe']
 ];
-const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail': 'Mitarbeiterprofil', lager: 'Lager', artikel: 'Artikel verwalten', bestellen: 'Bestellung erfassen', bestellungen: 'Bestellungen', daten: 'Daten & Excel-Datenbank', hilfe: 'Hilfe' };
+const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail': 'Mitarbeiterprofil', lager: 'Lager', artikel: 'Artikel verwalten', bestellen: 'Bestellung erfassen', bestellungen: 'Bestellungen', statistik: 'Statistik', daten: 'Daten & Excel-Datenbank', hilfe: 'Hilfe' };
 const STATUS_BADGE = { offen: 'warn', erledigt: 'ok', bestellt: 'petrol', 'teilweise geliefert': 'warn', geliefert: 'ok', storniert: 'grey' };
 
 let route = { view: 'dashboard', param: null };
-const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true };
+const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true, statJahr: '', statBasis: 'auto' };
 
 /* ---------- Grundgerüst ---------- */
 function toast(msg, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3600); }
@@ -80,7 +81,7 @@ function render() {
   const rk = route.view + '|' + (route.param || '');
   const sameView = rk === lastRenderKey; lastRenderKey = rk;
   const st = c.scrollTop, sl = c.scrollLeft;
-  const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, bestellungen: viewBestellungen, daten: viewDaten, hilfe: viewHilfe };
+  const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, bestellungen: viewBestellungen, statistik: viewStatistik, daten: viewDaten, hilfe: viewHilfe };
   c.innerHTML = (fns[route.view] || viewDashboard)() || '';
   /* Gleiche Ansicht neu gezeichnet (z. B. Lager +/−): Scrollposition beibehalten, sonst nach oben */
   if (sameView) { c.scrollTop = st; c.scrollLeft = sl; } else c.scrollTop = 0;
@@ -91,10 +92,10 @@ function welcomeHtml() {
   return `<div class="welcome">
   <div class="logo">ZOO <span>BASEL</span></div>
   <div class="mt1" style="font-size:18px;color:#495057">Arbeitskleider Tierpflege</div>
-  <p>Alle Daten werden in einer Excel-Datei auf diesem PC gespeichert. Wählen Sie eine bestehende Datenbank oder legen Sie eine neue mit den 85 Tierpflege-Mitarbeitern aus der Grössenliste an.</p>
+  <p>Alle Daten (Mitarbeiter, Artikel, Grössen, Lager, Bestellungen und Statistik) liegen ausschliesslich in Ihrer Excel-Datei auf diesem PC. Im Tool selbst sind keine Personen- oder Artikeldaten hinterlegt.</p>
   <div class="opts">
-   <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Neue Datenbank anlegen</h3><p>Startet mit der aktuellen Mitarbeiterliste Tierpflege (89 Personen) inkl. Grössen aus der Liste 2024 und dem Artikelstamm Zolli. Lagerbestand überall 0.</p></div>
    <div class="opt" data-act="welcome-open"><div class="ic">${ic('open')}</div><h3>Bestehende Excel-Datei öffnen</h3><p>Wählt eine mit diesem Tool erstellte Arbeitskleider-Datenbank (.xlsx) aus. Sie wird als Datenbank verbunden.</p></div>
+   <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Leere Datenbank anlegen</h3><p>Startet mit einer leeren Datenbank ohne Mitarbeiter und Artikel. Ideal für einen Neuaufbau.</p></div>
   </div>
   <p class="small mt2">Empfohlen: Edge oder Chrome verwenden – damit kann das Tool direkt in dieselbe Datei zurückspeichern.</p></div>`;
 }
@@ -131,6 +132,74 @@ function viewDashboard() {
      <div class="card-b flush" style="max-height:340px;overflow:auto">${ms.length ? `<ul class="list-plain">${ms.map(x => `<li><span class="chip">${esc(groessenText(x.g, x.l))}</span><span>${esc(x.a.name)}</span><span class="t"><span class="low">${x.best}</span> / ${x.mindest} Stk${x.offen ? ' · ' + x.offen + ' bestellt' : ''}</span></li>`).join('')}</ul>` : `<div class="empty">${ic('check')}<div class="mt1">Alle Grössen mit Mindestbestand sind ausreichend an Lager.</div></div>`}</div></div>
    <div class="card"><div class="card-h"><h2>Letzte Aktivitäten</h2></div><div class="card-b flush"><ul class="list-plain">${S.protokoll.slice(0, 12).map(p => `<li><span>${esc(p.aktion)}</span><span class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%">${esc(p.detail || '')}</span><span class="t">${fmtDateTime(p.zeit)}</span></li>`).join('') || '<li class="muted">Noch keine Einträge.</li>'}</ul></div></div>
   </div></div>`;
+}
+
+/* ---------- Statistik (alles wird aus der Excel-Datenbank berechnet) ---------- */
+function stBar(rows, valKey, max, cls = '') {
+  const W = 150; const mx = max || Math.max(1, ...rows.map(r => r[valKey]));
+  return `<div class="hbars">${rows.map(r => `<div class="hbrow"><span class="hbl" title="${esc(r.lbl)}">${esc(r.lbl)}</span><span class="hb" title="${r[valKey]} Stk"><i style="width:${Math.max(2, Math.round(r[valKey] / mx * 100))}%" class="${r[valKey] ? cls : 'zero'}"></i></span><b class="hbn">${r[valKey]}</b></div>`).join('')}</div>`;
+}
+function viewStatistik() {
+  const st = statistikData(S, UI.statJahr, UI.statBasis);
+  const k = st.kpi;
+  const jahrSel = [['', 'Alle Jahre'], ...st.jahre.map(j => [j, j])].map(([v, l]) => `<option value="${v}" ${UI.statJahr === v ? 'selected' : ''}>${l}</option>`).join('');
+  const maxM = Math.max(1, ...st.monate.map(m => Math.max(m.stk, m.best)));
+  const chart = `<div class="vchart">${st.monate.map(m => `<div class="vcol" title="${esc(m.lbl)} ${m.jahr}: ${m.stk} Stk ausgegeben, ${m.best} Stk bestellt"><div class="vbars"><i class="ba" style="height:${m.stk ? Math.max(3, Math.round(m.stk / maxM * 150)) : 0}px"></i><i class="bb" style="height:${m.best ? Math.max(3, Math.round(m.best / maxM * 150)) : 0}px"></i></div><span class="vl ${m.stk || m.best ? 'on' : ''}">${m.lbl}</span><span class="vv">${m.stk && m.best ? m.stk + '/' + m.best : (m.stk || m.best || '')}</span></div>`).join('')}</div>
+    <div class="legend"><span><i class="ba"></i> Ausgaben (Stk)</span><span><i class="bb"></i> Bestellt (Stk)</span></div>`;
+  const maxQ = Math.max(1, ...st.quartale.map(q => Math.max(q.stk, q.best)));
+  const qHtml = `<div class="qgrid">${st.quartale.map(q => `<div class="qcard"><div class="qlbl">${esc(q.lbl)}</div><div class="qbars"><div class="qb"><span class="qbt">Ausg.</span><span class="hb"><i style="width:${q.stk ? Math.max(4, Math.round(q.stk / maxQ * 100)) : 0}%" class="${q.stk ? '' : 'zero'}"></i></span><b>${q.stk}</b></div><div class="qb"><span class="qbt">Best.</span><span class="hb"><i style="width:${q.best ? Math.max(4, Math.round(q.best / maxQ * 100)) : 0}%" class="${q.best ? 'bb' : 'zero'}"></i></span><b>${q.best}</b></div></div></div>`).join('')}</div>`;
+  const jahreRows = st.jahreStat.map(j => ({ lbl: j.jahr, stk: j.stk, best: j.best, buch: j.buch, n: j.bestellungen }));
+  const topAusRows = st.topAus.map(x => ({ lbl: x.name, stk: x.stk }));
+  const topBestRows = st.topBest.map(x => ({ lbl: x.name, stk: x.stk }));
+  const gt = st.groessenTop;
+  const basisLbl = { ausgaben: 'Ausgaben', bestellt: 'Bestellt', profile: 'Profile' }[st.groessenBasis];
+  const basisEinh = st.groessenBasis === 'profile' ? ' MA' : ' Stk';
+  const gtHtml = gt.length ? `<table class="tbl st-tbl"><thead><tr><th>#</th><th>Artikel</th><th class="num">${basisLbl}</th><th class="num">MA mit Grösse</th><th class="num">Ø-Grösse</th><th>Häufigste</th><th style="min-width:220px">Verteilung (aktive Mitarbeiter)</th></tr></thead><tbody>${gt.map((a, i) => `<tr><td class="muted">${i + 1}</td><td>${esc(a.name)}</td><td class="num">${a.stk}${basisEinh}</td><td class="num">${a.anzahl}</td><td class="num bold">${a.avg ? `<span class="chip ${a.avg === 'Einheitsgrösse' ? 'empty' : ''}">${esc(a.avg)}</span>${a.avgR !== null ? `<div class="muted small" title="${a.sonder ? 'Ohne ' + a.sonder + ' Sondergrössen berechnet' : ''}">Ø ${String(a.avgR).replace('.', ',')}${a.sonder ? '*' : ''}</div>` : ''}` : '<span class="muted">–</span>'}</td><td>${a.hfg ? `<span class="chip ${a.hfg === 'Einheitsgrösse' ? 'empty' : ''}">${esc(a.hfg)}</span>` : '<span class="muted">–</span>'}</td><td class="dist-cell"><div class="dist">${a.liste.map(x => `<span class="dseg ${x.g === a.hfg ? 'top' : ''}" title="${esc(x.g)}: ${x.k} MA"><span>${esc(x.g)}</span><b>${x.k}</b></span>`).join('')}</div></td></tr>`).join('')}</tbody></table>` : `<div class="empty">Noch keine Daten für diese Auswahl vorhanden.</div>`;
+  const maRows = st.topMa.map(m => ({ lbl: m.name + (m.funktion ? ' · ' + m.funktion : ''), stk: m.stk }));
+  const fnMax = Math.max(1, ...st.funktionen.map(f => f.stk));
+  const fnHtml = st.funktionen.length ? st.funktionen.map(f => `<div class="hbrow"><span class="hbl" title="${esc(f.funktion)}">${esc(f.funktion)}<span class="muted small"> · ${f.ma} MA</span></span><span class="hb"><i style="width:${Math.max(2, Math.round(f.stk / fnMax * 100))}%"></i></span><b class="hbn">${f.stk}</b></div>`).join('') : '<div class="empty sm">Noch keine Ausgaben erfasst.</div>';
+  const katHtml = st.kategorien.length ? `<table class="tbl tbl-sm"><thead><tr><th>Kategorie</th><th class="num" title="Aktive Artikel">Art.</th><th class="num" title="Ausgaben (Stk)">Ausg.</th><th class="num" title="Bestellt (Stk)">Best.</th><th class="num" title="Lagerbestand (Stk)">Lager</th><th class="num" title="Grösseneinträge bei aktiven Mitarbeitern">Profile</th></tr></thead><tbody>${st.kategorien.map(c => `<tr><td class="bold">${esc(c.kat)}</td><td class="num muted">${c.artikel}</td><td class="num">${c.aus}</td><td class="num">${c.best}</td><td class="num">${c.lager}</td><td class="num">${c.profile}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Noch keine Artikel in der Datenbank.</div>';
+  const gvMax = Math.max(1, ...st.grVerteilung.map(x => x.k));
+  const gvHtml = st.grVerteilung.length ? `<div class="gv">${st.grVerteilung.map(x => `<div class="gvi"><span class="chip ${x.g === 'Einheitsgrösse' ? 'empty' : ''}">${esc(x.g)}</span><div class="hbar"><i style="height:${Math.max(4, Math.round(x.k / gvMax * 90))}px"></i></div><b>${x.k}</b></div>`).join('')}</div>` : '<div class="empty">Noch keine Grössen bei aktiven Mitarbeitern erfasst.</div>';
+  const lhHtml = st.ladenhueter.length ? `<ul class="list-plain">${st.ladenhueter.slice(0, 15).map(x => `<li><span class="chip">${esc(groessenText(x.g, x.l))}</span><span>${esc(x.name)}</span><span class="t"><b>${x.bestand} Stk</b> am Lager</span></li>`).join('')}</ul>${st.ladenhueter.length > 15 ? `<div class="small muted" style="padding:8px 14px">… und ${st.ladenhueter.length - 15} weitere Positionen</div>` : ''}` : '<div class="empty sm">Kein Lagerbestand ohne passenden Mitarbeiter-Bedarf.</div>';
+  const lz = st.letzte;
+  const zrLbl = UI.statJahr || 'alle Jahre';
+  const topKpi = k.staerkster ? { name: k.staerkster.name, sub: k.staerkster.stk + ' Stk ausgegeben' } : (k.staerksterProf ? { name: k.staerksterProf.name, sub: k.staerksterProf.stk + ' aktive Profile (noch 0 Ausg.)' } : { name: '–', sub: 'Noch keine Daten' });
+  return `<div class="page">
+  <div class="toolbar">
+    <label class="inline-lbl">Zeitraum</label><select id="stJahr" data-act="st-jahr">${jahrSel}</select>
+    <div class="spacer"></div>
+    <span class="small muted st-hint">${ic('db', 'width="15"')} Alle Werte werden live aus Ihrer Excel-Datenbank berechnet – im Tool selbst sind keine Daten hinterlegt.</span>
+  </div>
+  <div class="grid kpis">
+    <div class="kpi"><div class="l">Ausgaben ${esc(zrLbl === 'alle Jahre' ? 'total' : zrLbl)}</div><div class="v">${k.ausStk}</div><div class="s">${k.ausBuch} Buchungen · Ø ${String(k.ausProMa).replace('.', ',')} Stk/MA</div></div>
+    <div class="kpi"><div class="l">Ø Ausgaben pro Monat</div><div class="v">${st.monate.filter(m => m.stk).length ? String(Math.round(k.ausStk / Math.max(1, UI.statJahr ? 12 : st.monate.filter(m => m.stk).length) * 10) / 10).replace('.', ',') : 0}</div><div class="s">${UI.statJahr ? 'im Jahr ' + UI.statJahr : 'der aktiven Monate'}</div></div>
+    <div class="kpi warn"><div class="l">Bestellt</div><div class="v">${k.bestStk}</div><div class="s">${k.bestellungen} Bestellungen · ${k.offen} offen</div></div>
+    <div class="kpi"><div class="l">${k.staerkster ? 'Meist benutzt' : 'Meistgetragen'}</div><div class="v" style="font-size:17px;line-height:1.25;margin-top:8px">${esc(topKpi.name)}</div><div class="s">${esc(topKpi.sub)}</div></div>
+    <div class="kpi"><div class="l">Lagerquote</div><div class="v">${k.lagerQuote !== null ? k.lagerQuote + ' %' : '–'}</div><div class="s">${k.lagerQuote !== null ? k.abLager + ' ab Lager · ' + k.posBest + ' bestellt' : k.maMitGroessen + ' von ' + k.maAktiv + ' MA mit Grössen'}</div></div>
+    <div class="kpi ${k.mindest ? 'bad' : ''}"><div class="l">Lager</div><div class="v">${k.lager}</div><div class="s">${k.mindest ? k.mindest + ' Grössen unter Mindestbestand' : 'Mindestbestände eingehalten'} · ${k.artikelAktiv} Artikel</div></div>
+  </div>
+  <div class="card"><div class="card-h"><h2>${ic('chart', 'width="17"')} Monatsstatistik ${esc(zrLbl === 'alle Jahre' ? '(letzte 12 Monate)' : zrLbl)}</h2><div class="spacer"></div>${k.maxMonat && k.maxMonat.stk > 0 ? `<span class="small muted">Stärkster Monat: <b>${esc(k.maxMonat.lbl)} ${UI.statJahr ? '' : esc(k.maxMonat.jahr)}</b> mit ${k.maxMonat.stk} Stk</span>` : ''}</div><div class="card-b">${chart}</div></div>
+  <div class="card mt2"><div class="card-h"><h2>Saison & Quartale ${esc(zrLbl === 'alle Jahre' ? '(alle Jahre)' : zrLbl)}</h2><div class="spacer"></div><span class="small muted">Wann im Jahr werden am meisten Kleider ausgegeben und bestellt?</span></div><div class="card-b">${qHtml}</div></div>
+  <div class="grid cols2 mt2">
+    <div class="card"><div class="card-h"><h2>Meist benutzte Artikel (Top 10)</h2></div><div class="card-b">${st.topAus.length ? stBar(topAusRows, 'stk') : '<div class="empty sm">Noch keine Ausgaben erfasst. Die Auswertung entsteht automatisch aus den Ausgaben.</div>'}</div></div>
+    <div class="card"><div class="card-h"><h2>Top 10 bestellte Artikel</h2></div><div class="card-b">${st.topBest.length ? stBar(topBestRows, 'stk', null, 'bb') : '<div class="empty sm">Noch keine Bestellungen erfasst.</div>'}</div></div>
+  </div>
+  <div class="card mt2"><div class="card-h"><h2>Grössen der 10 beliebtesten Artikel</h2><div class="spacer"></div><div class="seg" data-act="st-basis">${[['ausgaben', 'Nach Ausgaben'], ['bestellt', 'Nach Bestellungen'], ['profile', 'Nach Mitarbeiterprofilen']].map(([v, l]) => `<button data-s="${v}" class="${st.groessenBasis === v ? 'on' : ''}">${l}</button>`).join('')}</div></div><div class="tbl-wrap">${gtHtml}</div>${gt.some(a => a.sonder) ? '<div class="small muted" style="padding:8px 16px;border-top:1px solid var(--line-soft)">* Durchschnitt aus regulären Konfektionsgrössen berechnet, damit einzelne Sondergrössen (z. B. 112/208) den Mittelwert nicht verzerren. Alle Grössen sind in der Verteilung sichtbar.</div>' : ''}</div>
+  <div class="grid cols2 mt2">
+    <div class="card"><div class="card-h"><h2>Jahresvergleich</h2><div class="spacer"></div><span class="small muted">Klick auf Jahr filtert die Ansicht</span></div><div class="tbl-wrap">${jahreRows.length ? `<table class="tbl"><thead><tr><th>Jahr</th><th class="num">Ausgaben</th><th class="num">Buchungen</th><th class="num">Bestellt</th><th class="num">Bestellungen</th></tr></thead><tbody>${jahreRows.map(j => `<tr class="${UI.statJahr === j.lbl ? '' : 'clickable'}" data-act="st-jahr-set" data-id="${j.lbl}"><td class="bold">${j.lbl}</td><td class="num">${j.stk} Stk</td><td class="num">${j.buch}</td><td class="num">${j.best} Stk</td><td class="num">${j.n}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Noch keine Ausgaben oder Bestellungen erfasst.</div>'}</div></div>
+    <div class="card"><div class="card-h"><h2>Auswertung nach Kategorie</h2></div><div class="tbl-wrap">${katHtml}</div></div>
+  </div>
+  <div class="grid cols2 mt2">
+    <div class="card"><div class="card-h"><h2>Top 10 Mitarbeiter (Ausgaben)</h2></div><div class="card-b">${maRows.length ? stBar(maRows, 'stk') : '<div class="empty sm">Noch keine Ausgaben erfasst.</div>'}</div></div>
+    <div class="card"><div class="card-h"><h2>Ausgaben pro Funktion</h2></div><div class="card-b">${fnHtml}</div></div>
+  </div>
+  <div class="grid cols2 mt2">
+    <div class="card"><div class="card-h"><h2>Grössenverteilung Mitarbeiter</h2></div><div class="card-b">${gvHtml}</div></div>
+    <div class="card"><div class="card-h"><h2>Lagerbestand ohne aktiven Bedarf</h2><div class="spacer"></div><span class="small muted">${st.ladenhueter.length} Positionen · ${k.ladenhueterStk} Stk</span></div><div class="card-b flush" style="max-height:320px;overflow:auto">${lhHtml}</div></div>
+  </div>
+  <p class="small muted mt1">${k.histImJ ? `Grössenwechsel ${esc(zrLbl === 'alle Jahre' ? 'gesamt' : zrLbl)}: ${k.histImJ} Änderungen · ` : ''}${lz ? `Letzte Ausgabe: ${fmtDate(lz.datum)} – ${esc(lz.name || '')}: ${esc((ARTIKEL(lz.aid) || {}).name || lz.aid)} ${esc(groessenText(lz.g, lz.l))} (${lz.menge} Stk)` : 'Noch keine Ausgaben verbucht.'}</p>
+  </div>`;
 }
 
 /* ---------- Mitarbeiter ---------- */
@@ -266,22 +335,30 @@ function parseCell(val, typ) {
 }
 function parseOriginalWorkbook(wb) {
   const out = [];
+  const normA = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\r\n]+/g, ' ').replace(/[®´'`-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const artList = (S && S.artikel && S.artikel.length) ? S.artikel : ((START_DATA && START_DATA.artikel) || []);
+  const artByName = {}; artList.forEach(a => { artByName[normA(a.name)] = a; });
   wb.SheetNames.forEach(sn => {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true });
     const hi = rows.findIndex(r => r && r.includes('Abteilung'));
     if (hi < 0) return;
     const hdr = rows[hi]; const abIdx = hdr.indexOf('Abteilung');
     const artCols = [];
-    for (let i = abIdx + 1; i < hdr.length; i++) { if (hdr[i]) artCols.push({ i, art: START_DATA.artikel[i - abIdx - 1] }); }
+    for (let i = abIdx + 1; i < hdr.length; i++) {
+      if (!hdr[i]) continue;
+      const nm = normA(String(hdr[i]).split('\n')[0]);
+      const hit = artByName[nm] || artList.find(a => normA(a.name).startsWith(nm.slice(0, 18))) || artList[i - abIdx - 1];
+      if (hit) artCols.push({ i, art: hit });
+    }
     const komIdx = artCols.length ? artCols[artCols.length - 1].i + 1 : -1;
     for (let r = hi + 1; r < rows.length; r++) {
       const row = rows[r]; if (!row || row[abIdx] !== 'TIERPFLEGE' || !row[0]) continue;
       let name = String(row[0]).replace(/\s+/g, ' ').trim(); let fn = 'Tierpflege';
       if (/\(Elektrotechniker\)/i.test(name)) { fn = 'Elektrotechniker'; name = name.replace(/\(Elektrotechniker\)/i, '').trim(); }
       const [nn, ...vn] = name.split(' '); const groessen = {}; const bem = [];
-      artCols.forEach(({ i, art }) => { if (!art) return; const p = parseCell(row[i], art.typ); if (!p) return; if (!p.g) { bem.push((art.name + ': ' + p.v).replace(/: $/, '')); return; } groessen[art.id] = p; });
+      artCols.forEach(({ i, art }) => { if (!art) return; const p = parseCell(row[i], art.typ); if (!p) return; if (!p.g) { bem.push((art.name + ': ' + p.v).replace(/: $/, '')); return; } if (!hasLaenge(art)) { p.l = ''; if (art.typ === 'hoseS') { const num = String(row[i]).trim().replace(/^\([^)]*\)\s*/, '').match(/^\d+/); if (num) p.g = normSize(num[0]); p.v = ''; } } groessen[art.id] = p; });
       if (komIdx >= 0 && row[komIdx]) bem.push(String(row[komIdx]).trim());
-      if (fn === 'Elektrotechniker') { const eg = 'zu klären'; groessen['A-30'] = { g: eg, l: '', v: 'Elektrotechniker, E2 Schutz' }; }
+      if (fn === 'Elektrotechniker' && artList.some(a => a.id === 'A-30')) { groessen['A-30'] = { g: 'zu klären', l: '', v: 'Elektrotechniker, E2 Schutz' }; }
       out.push({ nachname: nn, vorname: vn.join(' '), funktion: fn, bemerkung: bem.join('; '), groessen });
     }
   });
@@ -651,8 +728,8 @@ function viewDaten() {
    <p class="mt0">Alle Daten dieses Tools liegen in <b>einer Excel-Datei</b>. Beim Öffnen wird sie automatisch neu eingelesen (wenn der Browser-Zugriff bestätigt ist), beim Speichern wird sie vollständig neu geschrieben.</p>
    <div class="info mb1">${fileHandle ? `Verbunden mit: <b>${esc(fileHandle.name)}</b>` : window.showOpenFilePicker ? 'Noch keine Datei verbunden. Bitte eine Datenbank öffnen oder speichern.' : 'Ihr Browser unterstützt kein direktes Speichern in eine Datei. Verwenden Sie „Excel herunterladen“ und legen Sie die Datei dann wieder über „Excel öffnen“ ab.'}</div>
    <div class="row"><button class="btn primary" data-act="db-open">${ic('open')} Datenbank öffnen (.xlsx)</button><button class="btn" data-act="db-reload">Neu einlesen</button><button class="btn" data-act="db-save">${ic('save')} Speichern <span class="kbd">Strg+S</span></button></div>
-   <div class="row mt1"><button class="btn" data-act="db-saveas">Speichern unter …</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue Datenbank (Startdaten)</button></div>
-   <div class="divider"></div><p class="small muted mt0">Die Excel-Datei enthält die Blätter: Mitarbeiter (Übersicht), Grössen (Detaildaten), Lager, Ausgaben, Bestellungen, Bestellpositionen, Grössenhistorie, Protokoll und Artikel (inkl. Mindestbestände). Jedes Blatt hat Formatierung, Filter und fixierte Kopfzeile.</p></div></div>
+   <div class="row mt1"><button class="btn" data-act="db-saveas">Speichern unter …</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue leere Datenbank</button></div>
+   <div class="divider"></div><p class="small muted mt0">Die Excel-Datei enthält die Blätter: Mitarbeiter (Übersicht), Grössen (Detaildaten), Lager, Ausgaben, Bestellungen, Bestellpositionen, Grössenhistorie, Protokoll, Artikel (inkl. Mindestbestände) und Statistik. Im Tool selbst sind weder Mitarbeiter- noch Artikeldaten gespeichert.</p></div></div>
   <div class="card"><div class="card-h"><h2>${ic('mail', 'width="17"')} E-Mail-Entwurf</h2></div><div class="card-b add-form">
    <p class="mt0 small muted">Bestellungen und Ausgabelisten werden als .eml-Datei mit PDF-Anhang geöffnet (in Outlook als Mail-Entwurf). Kein direkter Mailversand.</p>
    <div class="field"><label>Empfänger E-Mail</label><input type="email" id="oEmp" value="${esc(o.empfaenger || '')}" placeholder="z. B. bestellung@lieferant.ch"></div>
@@ -662,7 +739,7 @@ function viewDaten() {
   </div>
   <div class="grid cols2 mt2">
   <div class="card"><div class="card-h"><h2>${ic('upload', 'width="17"')} Mitarbeiterliste importieren</h2></div><div class="card-b"><p class="mt0">Importiert die Mitarbeiter der Abteilung TIERPFLEGE aus der Grössenliste (Excel, Blatt „Zolli“ oder „Restaurant“). Die Grössen werden automatisch bereinigt; eine Vorschau zeigt das Ergebnis vor der Übernahme.</p><button class="btn" data-act="ma-import">${ic('upload')} Liste auswählen …</button></div></div>
-  <div class="card"><div class="card-h"><h2>${ic('alert', 'width="17"')} Daten</h2></div><div class="card-b"><p class="mt0">${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.bestellungen.length} ${S.bestellungen.length===1?'Bestellung':'Bestellungen'}, ${S.ausgaben.length} ${S.ausgaben.length===1?'Ausgabe':'Ausgaben'}.</p><div class="row"><button class="btn danger" data-act="db-reset">Auf Startdaten zurücksetzen</button><button class="btn danger" data-act="db-wipe">Alles löschen</button></div></div></div>
+  <div class="card"><div class="card-h"><h2>${ic('alert', 'width="17"')} Daten</h2></div><div class="card-b"><p class="mt0">${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.bestellungen.length} ${S.bestellungen.length===1?'Bestellung':'Bestellungen'}, ${S.ausgaben.length} ${S.ausgaben.length===1?'Ausgabe':'Ausgaben'}.</p><div class="row"><button class="btn danger" data-act="db-reset">Datenbank leeren</button><button class="btn danger" data-act="db-wipe">Alles löschen</button></div></div></div>
   <div class="card" id="updCard"><div class="card-h"><h2>${ic('refresh', 'width="17"')} Programm-Update</h2></div><div class="card-b"><p class="mt0">Installierte Version <b>${APP_VERSION}</b> vom ${fmtDate(APP_DATUM)}. Das Tool prüft auf GitHub, ob eine neuere Version bereitsteht. Beim Update bleiben alle Daten erhalten (Excel-Datei und Browser-Speicher).</p><label class="check"><input type="checkbox" id="updAuto" data-act="upd-auto" ${UPDATER.autoEnabled() ? 'checked' : ''}> Beim Start automatisch nach Updates suchen</label><div class="row mt1"><button class="btn primary" data-act="upd-check">${ic('refresh')} Nach Update suchen</button><span id="updStatus" class="hint"></span></div></div></div>
   <div class="card"><div class="card-h"><h2>${ic('users', 'width="17"')} Mitarbeitergrössen zurücksetzen</h2></div><div class="card-b"><p class="mt0">Entfernt die hinterlegten Grössen bei allen Mitarbeitern. Damit werden Bedarf und Fehlmengen auf 0 gesetzt. Mitarbeiter, Lager und Bestellungen bleiben erhalten.</p><button class="btn danger" data-act="gr-reset">Alle Grössen auf 0 setzen</button></div></div>
   </div></div>`;
@@ -724,6 +801,7 @@ function viewHilfe() {
   <h3>Bestellung</h3><p>Mitarbeiter und Artikel wählen – Grösse und Länge werden aus dem Profil vorbelegt. Das Tool zeigt live, wie viele Stück aus dem Lager kommen und wie viele bestellt werden müssen. Beim Abschliessen wird der Lagerbestand reduziert, die Ausgabe beim Mitarbeiter eingetragen und eine Bestellnummer (AK-Jahr-Nummer) vergeben.</p>
   <h3>PDF und E-Mail</h3><ul><li><b>Bestellung (PDF)</b>: Liste der zu bestellenden Artikel für den Lieferanten.</li><li><b>Ausgabeliste (PDF)</b>: pro Mitarbeiter mit Unterschriftsfeld.</li><li><b>Mail</b>: öffnet eine .eml-Datei mit PDF-Anhang im Standard-Mailprogramm (Outlook). Die Mail wird nicht automatisch versendet.</li></ul>
   <h3>Lieferungen</h3><p>Wenn die Ware eintrifft: Bestellung öffnen → „Lieferung erfassen“. Mengen werden ins Lager gebucht – oder mit „Direkt ausgeben“ sofort beim Mitarbeiter eingetragen. Teillieferungen sind möglich.</p>
+  <h3>Statistik</h3><p>Unter „Statistik“ sehen Sie die meist benutzten Artikel, die Top 10 bestellten Artikel, Durchschnittsgrössen und Grössenverteilungen der 10 beliebtesten Artikel, Monats-, Quartals- und Jahresvergleiche sowie Kategorien, Lagerquote und Lagerbestände ohne aktuellen Mitarbeiter-Bedarf. Alle Werte werden laufend aus Ihrer Excel-Datei berechnet und beim Speichern zusätzlich als Blatt „Statistik“ in die Excel geschrieben. Im Tool selbst sind keinerlei Personen- oder Artikeldaten gespeichert.</p>
   <h3>Updates</h3><p>Das Tool wird über GitHub verteilt. Unter „Daten & Excel → Programm-Update“ oder über „Update prüfen“ in der Seitenleiste sucht das Tool nach einer neuen Version (Internet erforderlich). Ist eine neue Version verfügbar, zeigt es die Änderungen an und installiert sie auf Knopfdruck. Die installierte Version wird laufend ausgetauscht, Sie müssen nie eine Datei ersetzen. Ihre Daten bleiben dabei erhalten. Standardmässig sucht das Tool beim Start einmal pro Tag im Hintergrund nach Updates; das lässt sich abschalten.</p>
   <h3>Sicherheit</h3><p>Erstellen Sie regelmässig eine Sicherung mit „Excel herunterladen“. Beim Import einer Datenbank werden alle Blätter validiert; ungültige Dateien werden abgelehnt.</p>
   </div></div></div>`;
@@ -774,6 +852,8 @@ document.addEventListener('click', async e => {
   if (e.target.closest('a[data-act="best-open"]')) e.stopPropagation();
   switch (act) {
     case 'modal-close': closeModal(); return;
+    case 'st-jahr-set': UI.statJahr = String(id); render(); return;
+    case 'st-basis': if (e.target.dataset.s) { UI.statBasis = e.target.dataset.s; render(); } return;
     case 'nav': closeModal(); go(v); return;
     case 'welcome-new': S = freshStartState(); persistLocal(); await idbSet('file', null); fileHandle = null; go('daten'); toast('Neue Datenbank angelegt – bitte „Speichern unter …“ wählen'); return;
     case 'welcome-open': pickOpen(); return;
@@ -833,8 +913,8 @@ document.addEventListener('click', async e => {
     case 'db-save': saveDatabase(); return;
     case 'db-saveas': saveAs(); return;
     case 'db-download': { const buf = await exportWorkbookWithOrg(S); downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank_' + today() + '.xlsx'); toast('Excel-Datei heruntergeladen'); return; }
-    case 'db-new': if (await confirmDialog('Neue Datenbank', 'Die aktuelle Datensicherung im Browser wird durch die Startdaten ersetzt. Eine bereits gespeicherte Excel-Datei bleibt unverändert. Fortfahren?', 'Erstellen')) { S = freshStartState(); fileHandle = null; await idbSet('file', null); commit(); go('daten'); } return;
-    case 'db-reset': if (await confirm2('Auf Startdaten zurücksetzen?', `<p>Wenn Sie jetzt zurücksetzen, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> alle ${S.mitarbeiter.length} Mitarbeiter mit ihren Grössen, ${S.lager.length} Lagerpositionen (${S.lager.reduce((a, l) => a + (l.bestand || 0), 0)} Stk), ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, ${S.groessenhistorie.length} Einträge Grössenhistorie und das Protokoll.</li><li><b>Neu geladen:</b> die ${START_DATA.artikel.length} Standardartikel (selbst angelegte Artikel gehen verloren), Lager alles 0 Stk, die Startliste Tierpflege mit ${START_DATA.mitarbeiter.length} Mitarbeitern (ohne Grössen) sowie die Standard-Texte für Betreff, Mail und Empfänger.</li><li><b>Nicht betroffen:</b> Ihre Excel-Datei auf dem PC bleibt unverändert, bis Sie „Speichern“ wählen – dann wird sie überschrieben.</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Alle aktuellen Daten werden endgültig durch die Startdaten ersetzt.</b></p><p>Ohne vorherige Excel-Sicherung können Mitarbeiter, Grössen und Bestellungen nicht wiederhergestellt werden.</p>`, 'Ja, auf Startdaten zurücksetzen')) { S = freshStartState(); commit('Auf Startdaten zurückgesetzt'); render(); toast('Auf Startdaten zurückgesetzt'); } return;
+    case 'db-new': if (await confirmDialog('Neue leere Datenbank', 'Die aktuelle Datensicherung im Browser wird durch eine leere Datenbank (0 Mitarbeiter, 0 Artikel) ersetzt. Eine bereits gespeicherte Excel-Datei bleibt unverändert. Fortfahren?', 'Erstellen')) { S = freshStartState(); fileHandle = null; await idbSet('file', null); commit(); go('daten'); } return;
+    case 'db-reset': if (await confirm2('Datenbank leeren?', `<p>Wenn Sie jetzt fortfahren, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> alle ${S.mitarbeiter.length} Mitarbeiter mit ihren Grössen, alle ${S.artikel.length} Artikel, ${S.lager.length} Lagerpositionen (${S.lager.reduce((a, l) => a + (l.bestand || 0), 0)} Stk), ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, ${S.groessenhistorie.length} Einträge Grössenhistorie und das Protokoll.</li><li><b>Ergebnis:</b> eine leere Datenbank (0 Mitarbeiter, 0 Artikel), da im Tool selbst keine Daten hinterlegt sind.</li><li><b>Nicht betroffen:</b> Ihre Excel-Datei auf dem PC bleibt unverändert, bis Sie „Speichern“ wählen – dann wird sie überschrieben.</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Alle aktuellen Daten im Browser werden endgültig geleert.</b></p><p>Ohne vorherige Excel-Sicherung können Mitarbeiter, Artikel, Grössen und Bestellungen nicht wiederhergestellt werden.</p>`, 'Ja, Datenbank leeren')) { S = freshStartState(); commit('Datenbank geleert'); render(); toast('Datenbank geleert'); } return;
     case 'upd-check': await runUpdCheck(true); return;
     case 'upd-install': await updInstall(); return;
     case 'db-wipe': if (await confirm2('Alles löschen?', `<p>Wenn Sie jetzt fortfahren, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> sämtliche Daten im Browser – ${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.lager.length} Lagerpositionen, ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, Historie und Protokoll.</li><li><b>Getrennt:</b> die Verbindung zur Excel-Datei. Die Excel-Datei selbst bleibt auf dem PC erhalten und kann später wieder geöffnet werden.</li><li><b>Danach:</b> Das Tool zeigt wieder den Startbildschirm („Neue Datenbank“ oder „Bestehende Excel öffnen“).</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Die Daten im Browser werden jetzt endgültig gelöscht.</b></p><p>Ohne die Excel-Datei sind sie nicht wiederherstellbar.</p>`, 'Ja, alles löschen')) { localStorage.removeItem(LS_KEY); fileHandle = null; await idbSet('file', null); S = null; render(); } return;
@@ -856,6 +936,7 @@ document.addEventListener('change', e => {
   if (t.dataset.act === 'upd-auto') { UPDATER.setAuto(t.checked); toast(t.checked ? 'Automatische Update-Suche aktiviert' : 'Automatische Update-Suche deaktiviert'); return; }
   if (t.classList && t.classList.contains('md-l')) { const tr = t.closest('tr'); const inp = $('.md-n', tr); inp.value = mindestGet(ARTIKEL(modalEl._aid), tr.dataset.g, t.value) || ''; return; }
   if (t.id === 'maFn') { UI.maFn = t.value; render(); return; }
+  if (t.dataset.act === 'st-jahr') { UI.statJahr = t.value; render(); return; }
   if (t.id === 'lagKat') { UI.lagKat = t.value; render(); return; }
   if (t.id === 'lagWarn') { UI.lagWarnOnly = t.checked; render(); return; }
   if (t.dataset.act === 'add-l' || t.dataset.act === 'add-g') { if (t.id === 'addG') UI.addG = t.value; if (t.id === 'addL') UI.addL = t.value; }

@@ -1,9 +1,12 @@
 {
-  "version": "1.0.8",
+  "version": "1.0.9",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "ac9a30c36ed6a699b2b07b2499f5f464d61d6648487f81733aea1b1fb14354b8",
+  "sha256": "1c04e987518595887643c12998afcc9d05e5917ce6c64c783bcc4ff6cc896823",
   "notizen": [
-    "Artikel: Bei der Umstellung der Stretchhose auf «ohne Länge» bleibt die eigene Grössenliste erhalten. Die Startliste enthält zusätzlich die Grössen 120, 160 und 208."
+    "Neu: Menü «Statistik» mit Zeitraum-Filter (Jahr oder alle Jahre).",
+    "Meist benutzte Artikel (Top 10 nach Ausgaben), Top 10 bestellte Artikel, Durchschnittsgrösse und häufigste Grösse der 10 beliebtesten Artikel inkl. Grössenverteilung (umschaltbar nach Ausgaben, Bestellungen oder Mitarbeiterprofilen).",
+    "Monats-, Quartals-/Saison- und Jahresvergleich, Auswertung nach Kategorie, Lagerquote, Lagerbestand ohne aktuellen Mitarbeiter-Bedarf, Ausgaben pro Funktion und Top 10 Mitarbeiter, Grössenverteilung aller aktiven Mitarbeiter.",
+    "Datenschutz: Im Tool selbst sind neu gar keine Daten mehr hinterlegt – weder Personen- noch Artikeldaten. Alles liegt ausschliesslich in der Excel-Datenbank; beim Speichern wird das Blatt «Statistik» neu berechnet und mitgespeichert."
   ]
 }

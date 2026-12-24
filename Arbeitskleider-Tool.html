@@ -498,6 +498,51 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
 /* Folgen-Liste in Bestätigungsdialogen */
 .modal ul.folgen { margin: 6px 0 4px; padding-left: 20px; }
 .modal ul.folgen li { margin: 3px 0; line-height: 1.45; }
+/* Statistik */
+.inline-lbl{font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.st-hint{display:inline-flex;align-items:center;gap:6px;max-width:560px}
+.st-hint svg{flex:none}
+.vchart{display:flex;align-items:flex-end;gap:6px;height:200px;padding-top:10px;border-bottom:1px solid var(--line);overflow-x:auto}
+.vcol{flex:1 1 0;min-width:34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.vbars{display:flex;align-items:flex-end;gap:3px;height:150px}
+.vbars i{display:block;width:11px;border-radius:3px 3px 0 0}
+.legend{display:flex;gap:18px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+i.ba{background:var(--petrol)}i.bb{background:var(--accent)}
+.vl{font-size:11.5px;color:var(--muted);margin-top:6px}
+.vl.on{color:var(--ink);font-weight:600}
+.vv{font-size:11px;color:var(--muted);min-height:14px}
+.hbars{display:flex;flex-direction:column;gap:8px}
+.hbrow{display:flex;align-items:center;gap:10px}
+.hbl{flex:0 0 42%;max-width:42%;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb{flex:1;height:12px;background:var(--petrol-light);border-radius:6px;overflow:hidden}
+.hb i{display:block;height:100%;background:var(--petrol);border-radius:6px}
+.hb i.zero{background:#e9ecef}
+.hbn{flex:none;min-width:38px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+.empty.sm{padding:22px 12px;font-size:13px}
+.st-tbl td,.st-tbl th{white-space:nowrap}
+.st-tbl td.dist-cell{white-space:normal}
+.dist{display:flex;flex-wrap:wrap;gap:4px;min-width:220px;max-width:460px}
+.dseg{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;background:var(--petrol-light);color:var(--petrol-dark);border:1px solid #d5e6e3;border-radius:4px;padding:2px 7px;font-size:12px;white-space:nowrap}
+.dseg.top{background:#d7ebe7;border-color:#9fc8c0}
+.dseg b{font-variant-numeric:tabular-nums}
+.tbl-sm th,.tbl-sm td{padding:7px 9px}
+.gv{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.gvi{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:44px}
+.gvi .chip{min-width:44px;text-align:center}
+.gvi .hbar{height:90px;display:flex;align-items:flex-end}
+.gvi .hbar i{display:block;width:26px;background:var(--petrol);border-radius:3px 3px 0 0}
+.gvi b{font-size:12.5px;font-variant-numeric:tabular-nums}
+.qgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.qcard{background:#f8fafa;border:1px solid var(--line-soft);border-radius:6px;padding:10px 12px}
+.qlbl{font-size:12.5px;font-weight:600;color:var(--petrol-dark);margin-bottom:8px}
+.qbars{display:flex;flex-direction:column;gap:6px}
+.qb{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.qbt{flex:0 0 38px;color:var(--muted);font-size:12px}
+.qb b{min-width:26px;text-align:right;font-variant-numeric:tabular-nums}
+.hb i.bb{background:var(--accent)}
+@media (max-width:960px){.qgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.hbl{flex-basis:38%;max-width:38%}.vbars i{width:8px}.st-hint{max-width:none;flex:1 1 100%}.qgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -508,7 +553,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
     <div class="side-foot">
       <div class="dbstate" id="dbState"></div>
       <button class="btn sm" id="btnSave" data-act="save-top" style="justify-content:center">In Excel speichern</button>
-    <div class="verline"><span>Version <b>1.0.8</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
+    <div class="verline"><span>Version <b>1.0.9</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
     </div>
   </aside>
   <main class="main" id="main">
@@ -994,288 +1039,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
  *
  */
 !function(t,e){if("object"==typeof exports&&"object"==typeof module)module.exports=e(function(){try{return require("jspdf")}catch(t){}}());else if("function"==typeof define&&define.amd)define(["jspdf"],e);else{var n="object"==typeof exports?e(function(){try{return require("jspdf")}catch(t){}}()):e(t.jspdf);for(var o in n)("object"==typeof exports?exports:t)[o]=n[o]}}("undefined"!=typeof globalThis?globalThis:void 0!==this?this:"undefined"!=typeof window?window:"undefined"!=typeof self?self:global,(function(t){return function(){"use strict";var e={172:function(t,e){var n,o=this&&this.__extends||(n=function(t,e){return n=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(t,e){t.__proto__=e}||function(t,e){for(var n in e)Object.prototype.hasOwnProperty.call(e,n)&&(t[n]=e[n])},n(t,e)},function(t,e){if("function"!=typeof e&&null!==e)throw new TypeError("Class extends value "+String(e)+" is not a constructor or null");function o(){this.constructor=t}n(t,e),t.prototype=null===e?Object.create(e):(o.prototype=e.prototype,new o)});Object.defineProperty(e,"__esModule",{value:!0}),e.CellHookData=e.HookData=void 0;var r=function(t,e,n){this.table=e,this.pageNumber=e.pageNumber,this.pageCount=this.pageNumber,this.settings=e.settings,this.cursor=n,this.doc=t.getDocument()};e.HookData=r;var i=function(t){function e(e,n,o,r,i,l){var a=t.call(this,e,n,l)||this;return a.cell=o,a.row=r,a.column=i,a.section=r.section,a}return o(e,t),e}(r);e.CellHookData=i},340:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0});var o=n(4),r=n(136),i=n(744),l=n(776),a=n(664),s=n(972);e.default=function(t){t.API.autoTable=function(){for(var t,e=[],n=0;n<arguments.length;n++)e[n]=arguments[n];1===e.length?t=e[0]:(console.error("Use of deprecated autoTable initiation"),(t=e[2]||{}).columns=e[0],t.body=e[1]);var o=(0,l.parseInput)(this,t),r=(0,s.createTable)(this,o);return(0,a.drawTable)(this,r),this},t.API.lastAutoTable=!1,t.API.previousAutoTable=!1,t.API.autoTable.previous=!1,t.API.autoTableText=function(t,e,n,o){(0,r.default)(t,e,n,o,this)},t.API.autoTableSetDefaults=function(t){return i.DocHandler.setDefaults(t,this),this},t.autoTableSetDefaults=function(t,e){i.DocHandler.setDefaults(t,e)},t.API.autoTableHtmlToJson=function(t,e){var n;if(void 0===e&&(e=!1),"undefined"==typeof window)return console.error("Cannot run autoTableHtmlToJson in non browser environment"),null;var r=new i.DocHandler(this),l=(0,o.parseHtml)(r,t,window,e,!1),a=l.head,s=l.body;return{columns:(null===(n=a[0])||void 0===n?void 0:n.map((function(t){return t.content})))||[],rows:s,data:s}},t.API.autoTableEndPosY=function(){console.error("Use of deprecated function: autoTableEndPosY. Use doc.lastAutoTable.finalY instead.");var t=this.lastAutoTable;return t&&t.finalY?t.finalY:0},t.API.autoTableAddPageContent=function(e){return console.error("Use of deprecated function: autoTableAddPageContent. Use jsPDF.autoTableSetDefaults({didDrawPage: () => {}}) instead."),t.API.autoTable.globalDefaults||(t.API.autoTable.globalDefaults={}),t.API.autoTable.globalDefaults.addPageContent=e,this},t.API.autoTableAddPage=function(){return console.error("Use of deprecated function: autoTableAddPage. Use doc.addPage()"),this.addPage(),this}}},136:function(t,e){Object.defineProperty(e,"__esModule",{value:!0}),e.default=function(t,e,n,o,r){o=o||{};var i=r.internal.scaleFactor,l=r.internal.getFontSize()/i,a=l*(r.getLineHeightFactor?r.getLineHeightFactor():1.15),s="",u=1;if("middle"!==o.valign&&"bottom"!==o.valign&&"center"!==o.halign&&"right"!==o.halign||(u=(s="string"==typeof t?t.split(/\r\n|\r|\n/g):t).length||1),n+=l*(2-1.15),"middle"===o.valign?n-=u/2*a:"bottom"===o.valign&&(n-=u*a),"center"===o.halign||"right"===o.halign){var d=l;if("center"===o.halign&&(d*=.5),s&&u>=1){for(var h=0;h<s.length;h++)r.text(s[h],e-r.getStringUnitWidth(s[h])*d,n),n+=a;return r}e-=r.getStringUnitWidth(t)*d}return"justify"===o.halign?r.text(t,e,n,{maxWidth:o.maxWidth||100,align:"justify"}):r.text(t,e,n),r}},420:function(t,e){function n(t,e){var n=t>0,o=e||0===e;return n&&o?"DF":n?"S":o?"F":null}function o(t,e){var n,o,r,i;if(t=t||e,Array.isArray(t)){if(t.length>=4)return{top:t[0],right:t[1],bottom:t[2],left:t[3]};if(3===t.length)return{top:t[0],right:t[1],bottom:t[2],left:t[1]};if(2===t.length)return{top:t[0],right:t[1],bottom:t[0],left:t[1]};t=1===t.length?t[0]:e}return"object"==typeof t?("number"==typeof t.vertical&&(t.top=t.vertical,t.bottom=t.vertical),"number"==typeof t.horizontal&&(t.right=t.horizontal,t.left=t.horizontal),{left:null!==(n=t.left)&&void 0!==n?n:e,top:null!==(o=t.top)&&void 0!==o?o:e,right:null!==(r=t.right)&&void 0!==r?r:e,bottom:null!==(i=t.bottom)&&void 0!==i?i:e}):("number"!=typeof t&&(t=e),{top:t,right:t,bottom:t,left:t})}Object.defineProperty(e,"__esModule",{value:!0}),e.getPageAvailableWidth=e.parseSpacing=e.getFillStyle=e.addTableBorder=e.getStringWidth=void 0,e.getStringWidth=function(t,e,n){return n.applyStyles(e,!0),(Array.isArray(t)?t:[t]).map((function(t){return n.getTextWidth(t)})).reduce((function(t,e){return Math.max(t,e)}),0)},e.addTableBorder=function(t,e,o,r){var i=e.settings.tableLineWidth,l=e.settings.tableLineColor;t.applyStyles({lineWidth:i,lineColor:l});var a=n(i,!1);a&&t.rect(o.x,o.y,e.getWidth(t.pageSize().width),r.y-o.y,a)},e.getFillStyle=n,e.parseSpacing=o,e.getPageAvailableWidth=function(t,e){var n=o(e.settings.margin,0);return t.pageSize().width-(n.left+n.right)}},796:function(t,e){var n,o=this&&this.__extends||(n=function(t,e){return n=Object.setPrototypeOf||{__proto__:[]}instanceof Array&&function(t,e){t.__proto__=e}||function(t,e){for(var n in e)Object.prototype.hasOwnProperty.call(e,n)&&(t[n]=e[n])},n(t,e)},function(t,e){if("function"!=typeof e&&null!==e)throw new TypeError("Class extends value "+String(e)+" is not a constructor or null");function o(){this.constructor=t}n(t,e),t.prototype=null===e?Object.create(e):(o.prototype=e.prototype,new o)});Object.defineProperty(e,"__esModule",{value:!0}),e.getTheme=e.defaultStyles=e.HtmlRowInput=void 0;var r=function(t){function e(e){var n=t.call(this)||this;return n._element=e,n}return o(e,t),e}(Array);e.HtmlRowInput=r,e.defaultStyles=function(t){return{font:"helvetica",fontStyle:"normal",overflow:"linebreak",fillColor:!1,textColor:20,halign:"left",valign:"top",fontSize:10,cellPadding:5/t,lineColor:200,lineWidth:0,cellWidth:"auto",minCellHeight:0,minCellWidth:0}},e.getTheme=function(t){return{striped:{table:{fillColor:255,textColor:80,fontStyle:"normal"},head:{textColor:255,fillColor:[41,128,185],fontStyle:"bold"},body:{},foot:{textColor:255,fillColor:[41,128,185],fontStyle:"bold"},alternateRow:{fillColor:245}},grid:{table:{fillColor:255,textColor:80,fontStyle:"normal",lineWidth:.1},head:{textColor:255,fillColor:[26,188,156],fontStyle:"bold",lineWidth:0},body:{},foot:{textColor:255,fillColor:[26,188,156],fontStyle:"bold",lineWidth:0},alternateRow:{}},plain:{head:{fontStyle:"bold"},foot:{fontStyle:"bold"}}}[t]}},903:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0}),e.parseCss=void 0;var o=n(420);function r(t,e){var n=i(t,e);if(!n)return null;var o=n.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*(\d*\.?\d*))?\)$/);if(!o||!Array.isArray(o))return null;var r=[parseInt(o[1]),parseInt(o[2]),parseInt(o[3])];return 0===parseInt(o[4])||isNaN(r[0])||isNaN(r[1])||isNaN(r[2])?null:r}function i(t,e){var n=e(t);return"rgba(0, 0, 0, 0)"===n||"transparent"===n||"initial"===n||"inherit"===n?null==t.parentElement?null:i(t.parentElement,e):n}e.parseCss=function(t,e,n,i,l){var a={},s=96/72,u=r(e,(function(t){return l.getComputedStyle(t).backgroundColor}));null!=u&&(a.fillColor=u);var d=r(e,(function(t){return l.getComputedStyle(t).color}));null!=d&&(a.textColor=d);var h=function(t,e){var n=[t.paddingTop,t.paddingRight,t.paddingBottom,t.paddingLeft],r=96/(72/e),i=(parseInt(t.lineHeight)-parseInt(t.fontSize))/e/2,l=n.map((function(t){return parseInt(t||"0")/r})),a=(0,o.parseSpacing)(l,0);i>a.top&&(a.top=i);i>a.bottom&&(a.bottom=i);return a}(i,n);h&&(a.cellPadding=h);var c="borderTopColor",f=s*n,g=i.borderTopWidth;if(i.borderBottomWidth===g&&i.borderRightWidth===g&&i.borderLeftWidth===g){var p=(parseFloat(g)||0)/f;p&&(a.lineWidth=p)}else a.lineWidth={top:(parseFloat(i.borderTopWidth)||0)/f,right:(parseFloat(i.borderRightWidth)||0)/f,bottom:(parseFloat(i.borderBottomWidth)||0)/f,left:(parseFloat(i.borderLeftWidth)||0)/f},a.lineWidth.top||(a.lineWidth.right?c="borderRightColor":a.lineWidth.bottom?c="borderBottomColor":a.lineWidth.left&&(c="borderLeftColor"));console.log(a.lineWidth);var y=r(e,(function(t){return l.getComputedStyle(t)[c]}));null!=y&&(a.lineColor=y);var v=["left","right","center","justify"];-1!==v.indexOf(i.textAlign)&&(a.halign=i.textAlign),-1!==(v=["middle","bottom","top"]).indexOf(i.verticalAlign)&&(a.valign=i.verticalAlign);var m=parseInt(i.fontSize||"");isNaN(m)||(a.fontSize=m/s);var b=function(t){var e="";("bold"===t.fontWeight||"bolder"===t.fontWeight||parseInt(t.fontWeight)>=700)&&(e="bold");"italic"!==t.fontStyle&&"oblique"!==t.fontStyle||(e+="italic");return e}(i);b&&(a.fontStyle=b);var w=(i.fontFamily||"").toLowerCase();return-1!==t.indexOf(w)&&(a.font=w),a}},744:function(t,e){Object.defineProperty(e,"__esModule",{value:!0}),e.DocHandler=void 0;var n={},o=function(){function t(t){this.jsPDFDocument=t,this.userStyles={textColor:t.getTextColor?this.jsPDFDocument.getTextColor():0,fontSize:t.internal.getFontSize(),fontStyle:t.internal.getFont().fontStyle,font:t.internal.getFont().fontName,lineWidth:t.getLineWidth?this.jsPDFDocument.getLineWidth():0,lineColor:t.getDrawColor?this.jsPDFDocument.getDrawColor():0}}return t.setDefaults=function(t,e){void 0===e&&(e=null),e?e.__autoTableDocumentDefaults=t:n=t},t.unifyColor=function(t){return Array.isArray(t)?t:"number"==typeof t?[t,t,t]:"string"==typeof t?[t]:null},t.prototype.applyStyles=function(e,n){var o,r,i;void 0===n&&(n=!1),e.fontStyle&&this.jsPDFDocument.setFontStyle&&this.jsPDFDocument.setFontStyle(e.fontStyle);var l=this.jsPDFDocument.internal.getFont(),a=l.fontStyle,s=l.fontName;if(e.font&&(s=e.font),e.fontStyle){a=e.fontStyle;var u=this.getFontList()[s];u&&-1===u.indexOf(a)&&(this.jsPDFDocument.setFontStyle&&this.jsPDFDocument.setFontStyle(u[0]),a=u[0])}if(this.jsPDFDocument.setFont(s,a),e.fontSize&&this.jsPDFDocument.setFontSize(e.fontSize),!n){var d=t.unifyColor(e.fillColor);d&&(o=this.jsPDFDocument).setFillColor.apply(o,d),(d=t.unifyColor(e.textColor))&&(r=this.jsPDFDocument).setTextColor.apply(r,d),(d=t.unifyColor(e.lineColor))&&(i=this.jsPDFDocument).setDrawColor.apply(i,d),"number"==typeof e.lineWidth&&this.jsPDFDocument.setLineWidth(e.lineWidth)}},t.prototype.splitTextToSize=function(t,e,n){return this.jsPDFDocument.splitTextToSize(t,e,n)},t.prototype.rect=function(t,e,n,o,r){return this.jsPDFDocument.rect(t,e,n,o,r)},t.prototype.getLastAutoTable=function(){return this.jsPDFDocument.lastAutoTable||null},t.prototype.getTextWidth=function(t){return this.jsPDFDocument.getTextWidth(t)},t.prototype.getDocument=function(){return this.jsPDFDocument},t.prototype.setPage=function(t){this.jsPDFDocument.setPage(t)},t.prototype.addPage=function(){return this.jsPDFDocument.addPage()},t.prototype.getFontList=function(){return this.jsPDFDocument.getFontList()},t.prototype.getGlobalOptions=function(){return n||{}},t.prototype.getDocumentOptions=function(){return this.jsPDFDocument.__autoTableDocumentDefaults||{}},t.prototype.pageSize=function(){var t=this.jsPDFDocument.internal.pageSize;return null==t.width&&(t={width:t.getWidth(),height:t.getHeight()}),t},t.prototype.scaleFactor=function(){return this.jsPDFDocument.internal.scaleFactor},t.prototype.getLineHeightFactor=function(){var t=this.jsPDFDocument;return t.getLineHeightFactor?t.getLineHeightFactor():1.15},t.prototype.getLineHeight=function(t){return t/this.scaleFactor()*this.getLineHeightFactor()},t.prototype.pageNumber=function(){var t=this.jsPDFDocument.internal.getCurrentPageInfo();return t?t.pageNumber:this.jsPDFDocument.internal.getNumberOfPages()},t}();e.DocHandler=o},4:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0}),e.parseHtml=void 0;var o=n(903),r=n(796);function i(t,e,n,i,a,s){for(var u=new r.HtmlRowInput(i),d=0;d<i.cells.length;d++){var h=i.cells[d],c=n.getComputedStyle(h);if(a||"none"!==c.display){var f=void 0;s&&(f=(0,o.parseCss)(t,h,e,c,n)),u.push({rowSpan:h.rowSpan,colSpan:h.colSpan,styles:f,_element:h,content:l(h)})}}var g=n.getComputedStyle(i);if(u.length>0&&(a||"none"!==g.display))return u}function l(t){var e=t.cloneNode(!0);return e.innerHTML=e.innerHTML.replace(/\n/g,"").replace(/ +/g," "),e.innerHTML=e.innerHTML.split(/<br.*?>/).map((function(t){return t.trim()})).join("\n"),e.innerText||e.textContent||""}e.parseHtml=function(t,e,n,o,r){var l,a,s;void 0===o&&(o=!1),void 0===r&&(r=!1),s="string"==typeof e?n.document.querySelector(e):e;var u=Object.keys(t.getFontList()),d=t.scaleFactor(),h=[],c=[],f=[];if(!s)return console.error("Html table could not be found with input: ",e),{head:h,body:c,foot:f};for(var g=0;g<s.rows.length;g++){var p=s.rows[g],y=null===(a=null===(l=null==p?void 0:p.parentElement)||void 0===l?void 0:l.tagName)||void 0===a?void 0:a.toLowerCase(),v=i(u,d,n,p,o,r);v&&("thead"===y?h.push(v):"tfoot"===y?f.push(v):c.push(v))}return{head:h,body:c,foot:f}}},776:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0}),e.parseInput=void 0;var o=n(4),r=n(356),i=n(420),l=n(744),a=n(792);e.parseInput=function(t,e){var n=new l.DocHandler(t),s=n.getDocumentOptions(),u=n.getGlobalOptions();(0,a.default)(n,u,s,e);var d,h=(0,r.assign)({},u,s,e);"undefined"!=typeof window&&(d=window);var c=function(t,e,n){for(var o={styles:{},headStyles:{},bodyStyles:{},footStyles:{},alternateRowStyles:{},columnStyles:{}},i=function(i){if("columnStyles"===i){var l=t[i],a=e[i],s=n[i];o.columnStyles=(0,r.assign)({},l,a,s)}else{var u=[t,e,n].map((function(t){return t[i]||{}}));o[i]=(0,r.assign)({},u[0],u[1],u[2])}},l=0,a=Object.keys(o);l<a.length;l++){i(a[l])}return o}(u,s,e),f=function(t,e,n){for(var o={didParseCell:[],willDrawCell:[],didDrawCell:[],willDrawPage:[],didDrawPage:[]},r=0,i=[t,e,n];r<i.length;r++){var l=i[r];l.didParseCell&&o.didParseCell.push(l.didParseCell),l.willDrawCell&&o.willDrawCell.push(l.willDrawCell),l.didDrawCell&&o.didDrawCell.push(l.didDrawCell),l.willDrawPage&&o.willDrawPage.push(l.willDrawPage),l.didDrawPage&&o.didDrawPage.push(l.didDrawPage)}return o}(u,s,e),g=function(t,e){var n,o,r,l,a,s,u,d,h,c,f,g,p,y,v=(0,i.parseSpacing)(e.margin,40/t.scaleFactor()),m=null!==(n=function(t,e){var n=t.getLastAutoTable(),o=t.scaleFactor(),r=t.pageNumber(),i=!1;if(n&&n.startPageNumber){i=n.startPageNumber+n.pageNumber-1===r}if("number"==typeof e)return e;if((null==e||!1===e)&&i&&null!=(null==n?void 0:n.finalY))return n.finalY+20/o;return null}(t,e.startY))&&void 0!==n?n:v.top;p=!0===e.showFoot?"everyPage":!1===e.showFoot?"never":null!==(o=e.showFoot)&&void 0!==o?o:"everyPage";y=!0===e.showHead?"everyPage":!1===e.showHead?"never":null!==(r=e.showHead)&&void 0!==r?r:"everyPage";var b=null!==(l=e.useCss)&&void 0!==l&&l,w=e.theme||(b?"plain":"striped"),P=!!e.horizontalPageBreak,S=null!==(a=e.horizontalPageBreakRepeat)&&void 0!==a?a:null;return{includeHiddenHtml:null!==(s=e.includeHiddenHtml)&&void 0!==s&&s,useCss:b,theme:w,startY:m,margin:v,pageBreak:null!==(u=e.pageBreak)&&void 0!==u?u:"auto",rowPageBreak:null!==(d=e.rowPageBreak)&&void 0!==d?d:"auto",tableWidth:null!==(h=e.tableWidth)&&void 0!==h?h:"auto",showHead:y,showFoot:p,tableLineWidth:null!==(c=e.tableLineWidth)&&void 0!==c?c:0,tableLineColor:null!==(f=e.tableLineColor)&&void 0!==f?f:200,horizontalPageBreak:P,horizontalPageBreakRepeat:S,horizontalPageBreakBehaviour:null!==(g=e.horizontalPageBreakBehaviour)&&void 0!==g?g:"afterAllRows"}}(n,h),p=function(t,e,n){var r=e.head||[],i=e.body||[],l=e.foot||[];if(e.html){var a=e.includeHiddenHtml;if(n){var s=(0,o.parseHtml)(t,e.html,n,a,e.useCss)||{};r=s.head||r,i=s.body||r,l=s.foot||r}else console.error("Cannot parse html in non browser environment")}var u=e.columns||function(t,e,n){var o=t[0]||e[0]||n[0]||[],r=[];return Object.keys(o).filter((function(t){return"_element"!==t})).forEach((function(t){var e,n=1;"object"!=typeof(e=Array.isArray(o)?o[parseInt(t)]:o[t])||Array.isArray(e)||(n=(null==e?void 0:e.colSpan)||1);for(var i=0;i<n;i++){var l={dataKey:Array.isArray(o)?r.length:t+(i>0?"_".concat(i):"")};r.push(l)}})),r}(r,i,l);return{columns:u,head:r,body:i,foot:l}}(n,h,d);return{id:e.tableId,content:p,hooks:f,styles:c,settings:g}}},792:function(t,e){function n(t){t.rowHeight?(console.error("Use of deprecated style rowHeight. It is renamed to minCellHeight."),t.minCellHeight||(t.minCellHeight=t.rowHeight)):t.columnWidth&&(console.error("Use of deprecated style columnWidth. It is renamed to cellWidth."),t.cellWidth||(t.cellWidth=t.columnWidth))}Object.defineProperty(e,"__esModule",{value:!0}),e.default=function(t,e,o,r){for(var i=function(e){e&&"object"!=typeof e&&console.error("The options parameter should be of type object, is: "+typeof e),void 0!==e.extendWidth&&(e.tableWidth=e.extendWidth?"auto":"wrap",console.error("Use of deprecated option: extendWidth, use tableWidth instead.")),void 0!==e.margins&&(void 0===e.margin&&(e.margin=e.margins),console.error("Use of deprecated option: margins, use margin instead.")),e.startY&&"number"!=typeof e.startY&&(console.error("Invalid value for startY option",e.startY),delete e.startY),!e.didDrawPage&&(e.afterPageContent||e.beforePageContent||e.afterPageAdd)&&(console.error("The afterPageContent, beforePageContent and afterPageAdd hooks are deprecated. Use didDrawPage instead"),e.didDrawPage=function(n){t.applyStyles(t.userStyles),e.beforePageContent&&e.beforePageContent(n),t.applyStyles(t.userStyles),e.afterPageContent&&e.afterPageContent(n),t.applyStyles(t.userStyles),e.afterPageAdd&&n.pageNumber>1&&n.afterPageAdd(n),t.applyStyles(t.userStyles)}),["createdHeaderCell","drawHeaderRow","drawRow","drawHeaderCell"].forEach((function(t){e[t]&&console.error('The "'.concat(t,'" hook has changed in version 3.0, check the changelog for how to migrate.'))})),[["showFoot","showFooter"],["showHead","showHeader"],["didDrawPage","addPageContent"],["didParseCell","createdCell"],["headStyles","headerStyles"]].forEach((function(t){var n=t[0],o=t[1];e[o]&&(console.error("Use of deprecated option ".concat(o,". Use ").concat(n," instead")),e[n]=e[o])})),[["padding","cellPadding"],["lineHeight","rowHeight"],"fontSize","overflow"].forEach((function(t){var n="string"==typeof t?t:t[0],o="string"==typeof t?t:t[1];void 0!==e[n]&&(void 0===e.styles[o]&&(e.styles[o]=e[n]),console.error("Use of deprecated option: "+n+", use the style "+o+" instead."))}));for(var o=0,r=["styles","bodyStyles","headStyles","footStyles"];o<r.length;o++){n(e[r[o]]||{})}for(var i=e.columnStyles||{},l=0,a=Object.keys(i);l<a.length;l++){n(i[a[l]]||{})}},l=0,a=[e,o,r];l<a.length;l++){i(a[l])}}},260:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0}),e.Column=e.Cell=e.Row=e.Table=void 0;var o=n(796),r=n(172),i=n(420),l=function(){function t(t,e){this.pageNumber=1,this.pageCount=1,this.id=t.id,this.settings=t.settings,this.styles=t.styles,this.hooks=t.hooks,this.columns=e.columns,this.head=e.head,this.body=e.body,this.foot=e.foot}return t.prototype.getHeadHeight=function(t){return this.head.reduce((function(e,n){return e+n.getMaxCellHeight(t)}),0)},t.prototype.getFootHeight=function(t){return this.foot.reduce((function(e,n){return e+n.getMaxCellHeight(t)}),0)},t.prototype.allRows=function(){return this.head.concat(this.body).concat(this.foot)},t.prototype.callCellHooks=function(t,e,n,o,i,l){for(var a=0,s=e;a<s.length;a++){var u=!1===(0,s[a])(new r.CellHookData(t,this,n,o,i,l));if(n.text=Array.isArray(n.text)?n.text:[n.text],u)return!1}return!0},t.prototype.callEndPageHooks=function(t,e){t.applyStyles(t.userStyles);for(var n=0,o=this.hooks.didDrawPage;n<o.length;n++){(0,o[n])(new r.HookData(t,this,e))}},t.prototype.callWillDrawPageHooks=function(t,e){for(var n=0,o=this.hooks.willDrawPage;n<o.length;n++){(0,o[n])(new r.HookData(t,this,e))}},t.prototype.getWidth=function(t){if("number"==typeof this.settings.tableWidth)return this.settings.tableWidth;if("wrap"===this.settings.tableWidth)return this.columns.reduce((function(t,e){return t+e.wrappedWidth}),0);var e=this.settings.margin;return t-e.left-e.right},t}();e.Table=l;var a=function(){function t(t,e,n,r,i){void 0===i&&(i=!1),this.height=0,this.raw=t,t instanceof o.HtmlRowInput&&(this.raw=t._element,this.element=t._element),this.index=e,this.section=n,this.cells=r,this.spansMultiplePages=i}return t.prototype.getMaxCellHeight=function(t){var e=this;return t.reduce((function(t,n){var o;return Math.max(t,(null===(o=e.cells[n.index])||void 0===o?void 0:o.height)||0)}),0)},t.prototype.hasRowSpan=function(t){var e=this;return t.filter((function(t){var n=e.cells[t.index];return!!n&&n.rowSpan>1})).length>0},t.prototype.canEntireRowFit=function(t,e){return this.getMaxCellHeight(e)<=t},t.prototype.getMinimumRowHeight=function(t,e){var n=this;return t.reduce((function(t,o){var r=n.cells[o.index];if(!r)return 0;var i=e.getLineHeight(r.styles.fontSize),l=r.padding("vertical")+i;return l>t?l:t}),0)},t}();e.Row=a;var s=function(){function t(t,e,n){var o,r;this.contentHeight=0,this.contentWidth=0,this.wrappedWidth=0,this.minReadableWidth=0,this.minWidth=0,this.width=0,this.height=0,this.x=0,this.y=0,this.styles=e,this.section=n,this.raw=t;var i=t;null==t||"object"!=typeof t||Array.isArray(t)?(this.rowSpan=1,this.colSpan=1):(this.rowSpan=t.rowSpan||1,this.colSpan=t.colSpan||1,i=null!==(r=null!==(o=t.content)&&void 0!==o?o:t.title)&&void 0!==r?r:t,t._element&&(this.raw=t._element));var l=null!=i?""+i:"";this.text=l.split(/\r\n|\r|\n/g)}return t.prototype.getTextPos=function(){var t,e;if("top"===this.styles.valign)t=this.y+this.padding("top");else if("bottom"===this.styles.valign)t=this.y+this.height-this.padding("bottom");else{var n=this.height-this.padding("vertical");t=this.y+n/2+this.padding("top")}if("right"===this.styles.halign)e=this.x+this.width-this.padding("right");else if("center"===this.styles.halign){var o=this.width-this.padding("horizontal");e=this.x+o/2+this.padding("left")}else e=this.x+this.padding("left");return{x:e,y:t}},t.prototype.getContentHeight=function(t,e){void 0===e&&(e=1.15);var n=(Array.isArray(this.text)?this.text.length:1)*(this.styles.fontSize/t*e)+this.padding("vertical");return Math.max(n,this.styles.minCellHeight)},t.prototype.padding=function(t){var e=(0,i.parseSpacing)(this.styles.cellPadding,0);return"vertical"===t?e.top+e.bottom:"horizontal"===t?e.left+e.right:e[t]},t}();e.Cell=s;var u=function(){function t(t,e,n){this.wrappedWidth=0,this.minReadableWidth=0,this.minWidth=0,this.width=0,this.dataKey=t,this.raw=e,this.index=n}return t.prototype.getMaxCustomCellWidth=function(t){for(var e=0,n=0,o=t.allRows();n<o.length;n++){var r=o[n].cells[this.index];r&&"number"==typeof r.styles.cellWidth&&(e=Math.max(e,r.styles.cellWidth))}return e},t}();e.Column=u},356:function(t,e){Object.defineProperty(e,"__esModule",{value:!0}),e.assign=void 0,e.assign=function(t,e,n,o,r){if(null==t)throw new TypeError("Cannot convert undefined or null to object");for(var i=Object(t),l=1;l<arguments.length;l++){var a=arguments[l];if(null!=a)for(var s in a)Object.prototype.hasOwnProperty.call(a,s)&&(i[s]=a[s])}return i}},972:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0}),e.createTable=void 0;var o=n(744),r=n(260),i=n(324),l=n(796),a=n(356);function s(t,e,n,o,i,l){var a={};return e.map((function(e,s){for(var u=0,h={},c=0,f=0,g=0,p=n;g<p.length;g++){var y=p[g];if(null==a[y.index]||0===a[y.index].left)if(0===f){var v=void 0,m={};"object"!=typeof(v=Array.isArray(e)?e[y.index-c-u]:e[y.dataKey])||Array.isArray(v)||(m=(null==v?void 0:v.styles)||{});var b=d(t,y,s,i,o,l,m),w=new r.Cell(v,b,t);h[y.dataKey]=w,h[y.index]=w,f=w.colSpan-1,a[y.index]={left:w.rowSpan-1,times:f}}else f--,c++;else a[y.index].left--,f=a[y.index].times,u++}return new r.Row(e,s,t,h)}))}function u(t,e){var n={};return t.forEach((function(t){if(null!=t.raw){var o=function(t,e){if("head"===t){if("object"==typeof e)return e.header||e.title||null;if("string"==typeof e||"number"==typeof e)return e}else if("foot"===t&&"object"==typeof e)return e.footer;return null}(e,t.raw);null!=o&&(n[t.dataKey]=o)}})),Object.keys(n).length>0?n:null}function d(t,e,n,o,r,i,s){var u,d=(0,l.getTheme)(o);"head"===t?u=r.headStyles:"body"===t?u=r.bodyStyles:"foot"===t&&(u=r.footStyles);var h=(0,a.assign)({},d.table,d[t],r.styles,u),c=r.columnStyles[e.dataKey]||r.columnStyles[e.index]||{},f="body"===t?c:{},g="body"===t&&n%2==0?(0,a.assign)({},d.alternateRow,r.alternateRowStyles):{},p=(0,l.defaultStyles)(i),y=(0,a.assign)({},p,h,g,f);return(0,a.assign)(y,s)}e.createTable=function(t,e){var n=new o.DocHandler(t),l=function(t,e){var n=t.content,o=function(t){return t.map((function(t,e){var n,o,i;return i="object"==typeof t&&null!==(o=null!==(n=t.dataKey)&&void 0!==n?n:t.key)&&void 0!==o?o:e,new r.Column(i,t,e)}))}(n.columns);if(0===n.head.length){(i=u(o,"head"))&&n.head.push(i)}if(0===n.foot.length){var i;(i=u(o,"foot"))&&n.foot.push(i)}var l=t.settings.theme,a=t.styles;return{columns:o,head:s("head",n.head,o,a,l,e),body:s("body",n.body,o,a,l,e),foot:s("foot",n.foot,o,a,l,e)}}(e,n.scaleFactor()),a=new r.Table(e,l);return(0,i.calculateWidths)(n,a),n.applyStyles(n.userStyles),a}},664:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0}),e.addPage=e.drawTable=void 0;var o=n(420),r=n(260),i=n(744),l=n(356),a=n(136),s=n(224);function u(t,e,n,o){var r=e.settings;t.applyStyles(t.userStyles),"firstPage"!==r.showHead&&"everyPage"!==r.showHead||e.head.forEach((function(r){return g(t,e,r,n,o)}))}function d(t,e,n,o,r,i){t.applyStyles(t.userStyles),i=null!=i?i:e.body.length;var l=Math.min(n+i,e.body.length),a=-1;return e.body.slice(n,l).forEach((function(i,l){var s=n+l===e.body.length-1,u=y(t,e,s,o);i.canEntireRowFit(u,r)&&(g(t,e,i,o,r),a=n+l)})),a}function h(t,e,n,o){var r=e.settings;t.applyStyles(t.userStyles),"lastPage"!==r.showFoot&&"everyPage"!==r.showFoot||e.foot.forEach((function(r){return g(t,e,r,n,o)}))}function c(t,e,n){var o=n.getLineHeight(t.styles.fontSize),r=t.padding("vertical"),i=Math.floor((e-r)/o);return Math.max(0,i)}function f(t,e,n,o,i,a,s){var u=y(t,e,o,a);if(n.canEntireRowFit(u,s))g(t,e,n,a,s);else if(function(t,e,n,o){var r=t.pageSize().height,i=o.settings.margin,l=r-(i.top+i.bottom);"body"===e.section&&(l-=o.getHeadHeight(o.columns)+o.getFootHeight(o.columns));var a=e.getMinimumRowHeight(o.columns,t),s=a<n;if(a>l)return console.error("Will not be able to print row ".concat(e.index," correctly since it's minimum height is larger than page height")),!0;if(!s)return!1;var u=e.hasRowSpan(o.columns);return e.getMaxCellHeight(o.columns)>l?(u&&console.error("The content of row ".concat(e.index," will not be drawn correctly since drawing rows with a height larger than the page height and has cells with rowspans is not supported.")),!0):!u&&"avoid"!==o.settings.rowPageBreak}(t,n,u,e)){var d=function(t,e,n,o){var i={};t.spansMultiplePages=!0,t.height=0;for(var a=0,s=0,u=n.columns;s<u.length;s++){var d=u[s];if(b=t.cells[d.index]){Array.isArray(b.text)||(b.text=[b.text]);var h=new r.Cell(b.raw,b.styles,b.section);(h=(0,l.assign)(h,b)).text=[];var f=c(b,e,o);b.text.length>f&&(h.text=b.text.splice(f,b.text.length));var g=o.scaleFactor(),p=o.getLineHeightFactor();b.contentHeight=b.getContentHeight(g,p),b.contentHeight>=e&&(b.contentHeight=e,h.styles.minCellHeight-=e),b.contentHeight>t.height&&(t.height=b.contentHeight),h.contentHeight=h.getContentHeight(g,p),h.contentHeight>a&&(a=h.contentHeight),i[d.index]=h}}var y=new r.Row(t.raw,-1,t.section,i,!0);y.height=a;for(var v=0,m=n.columns;v<m.length;v++){var b;d=m[v],(h=y.cells[d.index])&&(h.height=y.height),(b=t.cells[d.index])&&(b.height=t.height)}return y}(n,u,e,t);g(t,e,n,a,s),v(t,e,i,a,s),f(t,e,d,o,i,a,s)}else v(t,e,i,a,s),f(t,e,n,o,i,a,s)}function g(t,e,n,o,r){o.x=e.settings.margin.left;for(var i=0,l=r;i<l.length;i++){var s=l[i],u=n.cells[s.index];if(u)if(t.applyStyles(u.styles),u.x=o.x,u.y=o.y,!1!==e.callCellHooks(t,e.hooks.willDrawCell,u,n,s,o)){p(t,u,o);var d=u.getTextPos();(0,a.default)(u.text,d.x,d.y,{halign:u.styles.halign,valign:u.styles.valign,maxWidth:Math.ceil(u.width-u.padding("left")-u.padding("right"))},t.getDocument()),e.callCellHooks(t,e.hooks.didDrawCell,u,n,s,o),o.x+=s.width}else o.x+=s.width;else o.x+=s.width}o.y+=n.height}function p(t,e,n){var r=e.styles;if(t.getDocument().setFillColor(t.getDocument().getFillColor()),"number"==typeof r.lineWidth){var i=(0,o.getFillStyle)(r.lineWidth,r.fillColor);i&&t.rect(e.x,n.y,e.width,e.height,i)}else"object"==typeof r.lineWidth&&(r.fillColor&&t.rect(e.x,n.y,e.width,e.height,"F"),function(t,e,n,o){var r,i,l,a;o.top&&(r=n.x,i=n.y,l=n.x+e.width,a=n.y,o.right&&(l+=.5*o.right),o.left&&(r-=.5*o.left),s(o.top,r,i,l,a));o.bottom&&(r=n.x,i=n.y+e.height,l=n.x+e.width,a=n.y+e.height,o.right&&(l+=.5*o.right),o.left&&(r-=.5*o.left),s(o.bottom,r,i,l,a));o.left&&(r=n.x,i=n.y,l=n.x,a=n.y+e.height,o.top&&(i-=.5*o.top),o.bottom&&(a+=.5*o.bottom),s(o.left,r,i,l,a));o.right&&(r=n.x+e.width,i=n.y,l=n.x+e.width,a=n.y+e.height,o.top&&(i-=.5*o.top),o.bottom&&(a+=.5*o.bottom),s(o.right,r,i,l,a));function s(e,n,o,r,i){t.getDocument().setLineWidth(e),t.getDocument().line(n,o,r,i,"S")}}(t,e,n,r.lineWidth))}function y(t,e,n,o){var r=e.settings.margin.bottom,i=e.settings.showFoot;return("everyPage"===i||"lastPage"===i&&n)&&(r+=e.getFootHeight(e.columns)),t.pageSize().height-o.y-r}function v(t,e,n,r,i,l){void 0===i&&(i=[]),void 0===l&&(l=!1),t.applyStyles(t.userStyles),"everyPage"!==e.settings.showFoot||l||e.foot.forEach((function(n){return g(t,e,n,r,i)})),e.callEndPageHooks(t,r);var a=e.settings.margin;(0,o.addTableBorder)(t,e,n,r),m(t),e.pageNumber++,e.pageCount++,r.x=a.left,r.y=a.top,n.y=a.top,e.callWillDrawPageHooks(t,r),"everyPage"===e.settings.showHead&&(e.head.forEach((function(n){return g(t,e,n,r,i)})),t.applyStyles(t.userStyles))}function m(t){var e=t.pageNumber();return t.setPage(e+1),t.pageNumber()===e&&(t.addPage(),!0)}e.drawTable=function(t,e){var n=e.settings,r=n.startY,a=n.margin,c={x:a.left,y:r},p=e.getHeadHeight(e.columns)+e.getFootHeight(e.columns),y=r+a.bottom+p;"avoid"===n.pageBreak&&(y+=e.body.reduce((function(t,e){return t+e.height}),0));var b=new i.DocHandler(t);("always"===n.pageBreak||null!=n.startY&&y>b.pageSize().height)&&(m(b),c.y=a.top),e.callWillDrawPageHooks(b,c);var w=(0,l.assign)({},c);e.startPageNumber=b.pageNumber(),n.horizontalPageBreak?function(t,e,n,o){var r=(0,s.calculateAllColumnsCanFitInPage)(t,e),i=e.settings;if("afterAllRows"===i.horizontalPageBreakBehaviour)r.forEach((function(r,i){t.applyStyles(t.userStyles),i>0?v(t,e,n,o,r.columns,!0):u(t,e,o,r.columns),function(t,e,n,o,r){t.applyStyles(t.userStyles),e.body.forEach((function(i,l){var a=l===e.body.length-1;f(t,e,i,a,n,o,r)}))}(t,e,n,o,r.columns),h(t,e,o,r.columns)}));else for(var l=-1,a=r[0],c=function(){var i=l;if(a){t.applyStyles(t.userStyles);var s=a.columns;l>=0?v(t,e,n,o,s,!0):u(t,e,o,s),i=d(t,e,l+1,o,s),h(t,e,o,s)}var c=i-l;r.slice(1).forEach((function(r){t.applyStyles(t.userStyles),v(t,e,n,o,r.columns,!0),d(t,e,l+1,o,r.columns,c),h(t,e,o,r.columns)})),l=i};l<e.body.length-1;)c()}(b,e,w,c):(b.applyStyles(b.userStyles),"firstPage"!==n.showHead&&"everyPage"!==n.showHead||e.head.forEach((function(t){return g(b,e,t,c,e.columns)})),b.applyStyles(b.userStyles),e.body.forEach((function(t,n){var o=n===e.body.length-1;f(b,e,t,o,w,c,e.columns)})),b.applyStyles(b.userStyles),"lastPage"!==n.showFoot&&"everyPage"!==n.showFoot||e.foot.forEach((function(t){return g(b,e,t,c,e.columns)}))),(0,o.addTableBorder)(b,e,w,c),e.callEndPageHooks(b,c),e.finalY=c.y,t.lastAutoTable=e,t.previousAutoTable=e,t.autoTable&&(t.autoTable.previous=e),b.applyStyles(b.userStyles)},e.addPage=v},224:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0}),e.calculateAllColumnsCanFitInPage=void 0;var o=n(420);function r(t,e,n){var r;void 0===n&&(n={});var i=(0,o.getPageAvailableWidth)(t,e),l=new Map,a=[],s=[],u=[];e.settings.horizontalPageBreakRepeat,Array.isArray(e.settings.horizontalPageBreakRepeat)?u=e.settings.horizontalPageBreakRepeat:"string"!=typeof e.settings.horizontalPageBreakRepeat&&"number"!=typeof e.settings.horizontalPageBreakRepeat||(u=[e.settings.horizontalPageBreakRepeat]),u.forEach((function(t){var n=e.columns.find((function(e){return e.dataKey===t||e.index===t}));n&&!l.has(n.index)&&(l.set(n.index,!0),a.push(n.index),s.push(e.columns[n.index]),i-=n.wrappedWidth)}));for(var d=!0,h=null!==(r=null==n?void 0:n.start)&&void 0!==r?r:0;h<e.columns.length;)if(l.has(h))h++;else{var c=e.columns[h].wrappedWidth;if(!(d||i>=c))break;d=!1,a.push(h),s.push(e.columns[h]),i-=c,h++}return{colIndexes:a,columns:s,lastIndex:h-1}}e.calculateAllColumnsCanFitInPage=function(t,e){for(var n=[],o=0;o<e.columns.length;o++){var i=r(t,e,{start:o});i.columns.length&&(n.push(i),o=i.lastIndex)}return n}},324:function(t,e,n){Object.defineProperty(e,"__esModule",{value:!0}),e.ellipsize=e.resizeColumns=e.calculateWidths=void 0;var o=n(420);function r(t,e,n){for(var o=e,i=t.reduce((function(t,e){return t+e.wrappedWidth}),0),l=0;l<t.length;l++){var a=t[l],s=o*(a.wrappedWidth/i),u=a.width+s,d=n(a),h=u<d?d:u;e-=h-a.width,a.width=h}if(e=Math.round(1e10*e)/1e10){var c=t.filter((function(t){return!(e<0)||t.width>n(t)}));c.length&&(e=r(c,e,n))}return e}function i(t,e,n,r,i){return t.map((function(t){return function(t,e,n,r,i){var l=1e4*r.scaleFactor();if(e=Math.ceil(e*l)/l,e>=(0,o.getStringWidth)(t,n,r))return t;for(;e<(0,o.getStringWidth)(t+i,n,r)&&!(t.length<=1);)t=t.substring(0,t.length-1);return t.trim()+i}(t,e,n,r,i)}))}e.calculateWidths=function(t,e){!function(t,e){var n=t.scaleFactor(),r=e.settings.horizontalPageBreak,i=(0,o.getPageAvailableWidth)(t,e);e.allRows().forEach((function(l){for(var a=0,s=e.columns;a<s.length;a++){var u=s[a],d=l.cells[u.index];if(d){var h=e.hooks.didParseCell;e.callCellHooks(t,h,d,l,u,null);var c=d.padding("horizontal");d.contentWidth=(0,o.getStringWidth)(d.text,d.styles,t)+c;var f=(0,o.getStringWidth)(d.text.join(" ").split(/\s+/),d.styles,t);if(d.minReadableWidth=f+d.padding("horizontal"),"number"==typeof d.styles.cellWidth)d.minWidth=d.styles.cellWidth,d.wrappedWidth=d.styles.cellWidth;else if("wrap"===d.styles.cellWidth||!0===r)d.contentWidth>i?(d.minWidth=i,d.wrappedWidth=i):(d.minWidth=d.contentWidth,d.wrappedWidth=d.contentWidth);else{var g=10/n;d.minWidth=d.styles.minCellWidth||g,d.wrappedWidth=d.contentWidth,d.minWidth>d.wrappedWidth&&(d.wrappedWidth=d.minWidth)}}}})),e.allRows().forEach((function(t){for(var n=0,o=e.columns;n<o.length;n++){var r=o[n],i=t.cells[r.index];if(i&&1===i.colSpan)r.wrappedWidth=Math.max(r.wrappedWidth,i.wrappedWidth),r.minWidth=Math.max(r.minWidth,i.minWidth),r.minReadableWidth=Math.max(r.minReadableWidth,i.minReadableWidth);else{var l=e.styles.columnStyles[r.dataKey]||e.styles.columnStyles[r.index]||{},a=l.cellWidth||l.minCellWidth;a&&"number"==typeof a&&(r.minWidth=a,r.wrappedWidth=a)}i&&(i.colSpan>1&&!r.minWidth&&(r.minWidth=i.minWidth),i.colSpan>1&&!r.wrappedWidth&&(r.wrappedWidth=i.minWidth))}}))}(t,e);var n=[],l=0;e.columns.forEach((function(t){var o=t.getMaxCustomCellWidth(e);o?t.width=o:(t.width=t.wrappedWidth,n.push(t)),l+=t.width}));var a=e.getWidth(t.pageSize().width)-l;a&&(a=r(n,a,(function(t){return Math.max(t.minReadableWidth,t.minWidth)}))),a&&(a=r(n,a,(function(t){return t.minWidth}))),a=Math.abs(a),!e.settings.horizontalPageBreak&&a>.1/t.scaleFactor()&&(a=a<1?a:Math.round(a),console.warn("Of the table content, ".concat(a," units width could not fit page"))),function(t){for(var e=t.allRows(),n=0;n<e.length;n++)for(var o=e[n],r=null,i=0,l=0,a=0;a<t.columns.length;a++){var s=t.columns[a];if((l-=1)>1&&t.columns[a+1])i+=s.width,delete o.cells[s.index];else if(r){var u=r;delete o.cells[s.index],r=null,u.width=s.width+i}else{if(!(u=o.cells[s.index]))continue;if(l=u.colSpan,i=0,u.colSpan>1){r=u,i+=s.width;continue}u.width=s.width+i}}}(e),function(t,e){for(var n={count:0,height:0},o=0,r=t.allRows();o<r.length;o++){for(var l=r[o],a=0,s=t.columns;a<s.length;a++){var u=s[a],d=l.cells[u.index];if(d){e.applyStyles(d.styles,!0);var h=d.width-d.padding("horizontal");if("linebreak"===d.styles.overflow)d.text=e.splitTextToSize(d.text,h+1/e.scaleFactor(),{fontSize:d.styles.fontSize});else if("ellipsize"===d.styles.overflow)d.text=i(d.text,h,d.styles,e,"...");else if("hidden"===d.styles.overflow)d.text=i(d.text,h,d.styles,e,"");else if("function"==typeof d.styles.overflow){var c=d.styles.overflow(d.text,h);d.text="string"==typeof c?[c]:c}d.contentHeight=d.getContentHeight(e.scaleFactor(),e.getLineHeightFactor());var f=d.contentHeight/d.rowSpan;d.rowSpan>1&&n.count*n.height<f*d.rowSpan?n={height:f,count:d.rowSpan}:n&&n.count>0&&n.height>f&&(f=n.height),f>l.height&&(l.height=f)}}n.count--}}(e,t),function(t){for(var e={},n=1,o=t.allRows(),r=0;r<o.length;r++)for(var i=o[r],l=0,a=t.columns;l<a.length;l++){var s=a[l],u=e[s.index];if(n>1)n--,delete i.cells[s.index];else if(u)u.cell.height+=i.height,n=u.cell.colSpan,delete i.cells[s.index],u.left--,u.left<=1&&delete e[s.index];else{var d=i.cells[s.index];if(!d)continue;if(d.height=i.height,d.rowSpan>1){var h=o.length-r,c=d.rowSpan>h?h:d.rowSpan;e[s.index]={cell:d,left:c,row:i}}}}}(e)},e.resizeColumns=r,e.ellipsize=i},964:function(e){if(void 0===t){var n=new Error("Cannot find module 'undefined'");throw n.code="MODULE_NOT_FOUND",n}e.exports=t}},n={};function o(t){var r=n[t];if(void 0!==r)return r.exports;var i=n[t]={exports:{}};return e[t].call(i.exports,i,i.exports,o),i.exports}var r={};return function(){var t=r;Object.defineProperty(t,"__esModule",{value:!0}),t.Cell=t.Column=t.Row=t.Table=t.CellHookData=t.__drawTable=t.__createTable=t.applyPlugin=void 0;var e=o(340),n=o(776),i=o(664),l=o(972),a=o(260);Object.defineProperty(t,"Table",{enumerable:!0,get:function(){return a.Table}});var s=o(172);Object.defineProperty(t,"CellHookData",{enumerable:!0,get:function(){return s.CellHookData}});var u=o(260);function d(t){(0,e.default)(t)}Object.defineProperty(t,"Cell",{enumerable:!0,get:function(){return u.Cell}}),Object.defineProperty(t,"Column",{enumerable:!0,get:function(){return u.Column}}),Object.defineProperty(t,"Row",{enumerable:!0,get:function(){return u.Row}}),t.applyPlugin=d,t.__createTable=function(t,e){var o=(0,n.parseInput)(t,e);return(0,l.createTable)(t,o)},t.__drawTable=function(t,e){(0,i.drawTable)(t,e)};try{var h=o(964);h.jsPDF&&(h=h.jsPDF),d(h)}catch(t){}t.default=function(t,e){var o=(0,n.parseInput)(t,e),r=(0,l.createTable)(t,o);(0,i.drawTable)(t,r)}}(),r}()}));</script>
-<script>window.START_DATA={
- "artikel": [
-  {
-   "id": "A-01",
-   "name": "T-Shirt Classic",
-   "code": "0292017",
-   "kategorie": "T-Shirt",
-   "schnitt": "Herren/Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-02",
-   "name": "Cotton Tec® Poloshirt",
-   "code": "0814017",
-   "kategorie": "Polo",
-   "schnitt": "Herren/Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-03",
-   "name": "Damen T-Shirt Classic",
-   "code": "0127017",
-   "kategorie": "T-Shirt",
-   "schnitt": "Damen",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-04",
-   "name": "Damen Cotton Tec® Poloshirt",
-   "code": "214017",
-   "kategorie": "Polo",
-   "schnitt": "Damen",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-05",
-   "name": "Longsleeve Mikralinar",
-   "code": "0279017",
-   "kategorie": "Longsleeve",
-   "schnitt": "Herren/Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-06",
-   "name": "Damen Longsleeve Mikralinar",
-   "code": "079017",
-   "kategorie": "Longsleeve",
-   "schnitt": "Damen",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-07",
-   "name": "Zip-Sweatshirt Premium",
-   "code": "0451017",
-   "kategorie": "Sweatshirt",
-   "schnitt": "Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-08",
-   "name": "Strickfleecejacke Dawson",
-   "code": "0836317",
-   "kategorie": "Jacke",
-   "schnitt": "Herren/Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-09",
-   "name": "Damen Strickfleecejacke Churchill",
-   "code": "0236317",
-   "kategorie": "Jacke",
-   "schnitt": "Damen",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-10",
-   "name": "Wärmende Convex Midlayer-Fleecejacke",
-   "code": "300447-0704",
-   "kategorie": "Jacke",
-   "schnitt": "Herren/Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-11",
-   "name": "DASSY® Convex Women",
-   "code": "300474-0704",
-   "kategorie": "Jacke",
-   "schnitt": "Damen",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-12",
-   "name": "Hybridjacke Maine",
-   "code": "0865005",
-   "kategorie": "Jacke",
-   "schnitt": "Herren/Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-13",
-   "name": "Damen Hybridjacke Maryland",
-   "code": "0265005",
-   "kategorie": "Jacke",
-   "schnitt": "Damen",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-14",
-   "name": "Hybridweste Arizona",
-   "code": "0864005",
-   "kategorie": "Weste",
-   "schnitt": "Herren/Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-15",
-   "name": "Damen Hybridweste Alabama",
-   "code": "0264005",
-   "kategorie": "Weste",
-   "schnitt": "Damen",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-16",
-   "name": "Men´s Softshell Gilet",
-   "code": "Z141",
-   "kategorie": "Weste",
-   "schnitt": "Herren",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-17",
-   "name": "Ladies´ Softshell Gilet",
-   "code": "Z141F",
-   "kategorie": "Weste",
-   "schnitt": "Damen",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-18",
-   "name": "INDUSTRY Tampa Soft Shell Jacke",
-   "code": "M10001-09",
-   "kategorie": "Jacke",
-   "schnitt": "Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-19",
-   "name": "WX3 Arbeitsjacke",
-   "code": "T703",
-   "kategorie": "Jacke",
-   "schnitt": "Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-20",
-   "name": "FlexiWork Hybrid-Jacke 1902",
-   "code": "SW10050",
-   "kategorie": "Jacke",
-   "schnitt": "Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-21",
-   "name": "Robuste Winterjacke DASSY Austin",
-   "code": "500098-0704",
-   "kategorie": "Jacke",
-   "schnitt": "Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-22",
-   "name": "AllroundWork. Stretchhose",
-   "code": "6341-3104",
-   "kategorie": "Hose",
-   "schnitt": "Unisex",
-   "typ": "hoseS",
-   "groessen": "44,46,48,50,52,54,56,58,60,62,88,96,100,104,108,109,112,116,152,156,192,120,160,208"
-  },
-  {
-   "id": "A-23",
-   "name": "AllroundWork. Stretch Shorts",
-   "code": "6143-3104",
-   "kategorie": "Shorts",
-   "schnitt": "Unisex",
-   "typ": "shorts",
-   "groessen": "44,46,48,50,52,54,56,58,60,62"
-  },
-  {
-   "id": "A-24",
-   "name": "Wasserdichtes Set",
-   "code": "8378-04",
-   "kategorie": "Regenkleidung",
-   "schnitt": "Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-25",
-   "name": "Thermounterwäsche-Set",
-   "code": "7224-225",
-   "kategorie": "Unterwäsche",
-   "schnitt": "Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  },
-  {
-   "id": "A-26",
-   "name": "Weicher Beanie mit Patch",
-   "code": "CB445",
-   "kategorie": "Kopfschutz",
-   "schnitt": "Unisex",
-   "typ": "einheit",
-   "groessen": "Einheitsgrösse"
-  },
-  {
-   "id": "A-27",
-   "name": "CLASSIC CAP",
-   "code": "24078",
-   "kategorie": "Kopfschutz",
-   "schnitt": "Unisex",
-   "typ": "einheit",
-   "groessen": "Einheitsgrösse"
-  },
-  {
-   "id": "A-28",
-   "name": "Zimmermanns-hut",
-   "code": "9350-53",
-   "kategorie": "Kopfschutz",
-   "schnitt": "Unisex",
-   "typ": "hut",
-   "groessen": "50,52,54,56,58,60,62"
-  },
-  {
-   "id": "A-29",
-   "name": "4-Wege-Stretch-Latzhose X-treme",
-   "code": "3369-317",
-   "kategorie": "Latzhose",
-   "schnitt": "Unisex",
-   "typ": "latzhose",
-   "groessen": "46,48,50,52,54,56,58"
-  },
-  {
-   "id": "A-30",
-   "name": "Schutzartikel E2 Lichtbogenschutz",
-   "code": "",
-   "kategorie": "Schutzausrüstung",
-   "schnitt": "Unisex",
-   "typ": "textil",
-   "groessen": "XS,S,M,L,XL,2XL,3XL,4XL"
-  }
- ],
- "mitarbeiter": []
-};</script>
+<script>window.START_DATA={"artikel":[],"mitarbeiter":[]};</script>
 <script>(function(){
 /* Arbeitskleider-Tool Zoo Basel – Kern: Datenmodell, Excel-Datenbank, PDF, EML */
 'use strict';
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.8', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.9', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1308,7 +1079,7 @@ function normalisiereLaengen(s) {
     (s.mitarbeiter || []).forEach(ma => { Object.values(ma.groessen || {}).forEach(v => { if (v && v.l) v.l = ''; }); });
   });
 }
-function typLabel(t) { return ({ textil: 'Textilgrösse', hose: 'Hose mit Länge', shorts: 'Hose/Shorts', latzhose: 'Latzhose', hut: 'Hut (cm)', einheit: 'Einheitsgrösse' })[t] || t; }
+function typLabel(t) { return ({ textil: 'Textilgrösse', hose: 'Hose mit Länge', hoseS: 'Hose ohne Länge', shorts: 'Hose/Shorts', latzhose: 'Latzhose', hut: 'Hut (cm)', einheit: 'Einheitsgrösse' })[t] || t; }
 
 function groesseSortIdx(a, g) { const l = artikelGroessen(a); const i = l.indexOf(g); return i >= 0 ? i : 999; }
 function variantCmp(art, x, y) {
@@ -1405,10 +1176,10 @@ function migrate(s) {
 }
 function freshStartState() {
   const s = emptyState();
-  s.artikel = START_DATA.artikel.map(a => ({ ...a, aktiv: true }));
-  s.mitarbeiter = START_DATA.mitarbeiter.map(m => ({ id: m.id, nachname: m.nachname, vorname: m.vorname, funktion: m.funktion, status: 'aktiv', eintritt: '', austritt: '', bemerkung: m.bemerkung || '', groessen: {}, erstellt: nowIso() }));
+  s.artikel = ((START_DATA && START_DATA.artikel) || []).map(a => ({ ...a, aktiv: true }));
+  s.mitarbeiter = ((START_DATA && START_DATA.mitarbeiter) || []).map(m => ({ id: m.id, nachname: m.nachname, vorname: m.vorname, funktion: m.funktion, status: 'aktiv', eintritt: '', austritt: '', bemerkung: m.bemerkung || '', groessen: {}, erstellt: nowIso() }));
   s.zaehler.mitarbeiter = s.mitarbeiter.length;
-  s.protokoll.unshift({ zeit: nowIso(), aktion: 'Datenbank erstellt', detail: 'Startdaten: Mitarbeiterliste Tierpflege (89 Personen, Stand 12.2026). Grössen noch nicht erfasst (Bedarf 0), Lagerbestand 0' });
+  s.protokoll.unshift({ zeit: nowIso(), aktion: 'Datenbank erstellt', detail: 'Leere Datenbank angelegt – Artikel und Mitarbeiter werden in der Excel-Datei verwaltet.' });
   return s;
 }
 function nextMaId() { let n = S.zaehler.mitarbeiter || 0; let id; do { n++; id = 'M-' + pad(n, 3); } while (S.mitarbeiter.some(m => m.id === id)); S.zaehler.mitarbeiter = n; return id; }
@@ -1447,6 +1218,209 @@ function sheetFromRows(wb, name, headers, rows, widths, opts = {}) {
   return ws;
 }
 
+/* ---------- Statistik ----------
+   Alle Werte werden aus den Daten der Excel-Datenbank berechnet. Im Tool selbst
+   sind keine Statistikdaten hinterlegt; beim Speichern wird das Blatt „Statistik“ neu geschrieben. */
+const ST_RANG = { XS: 1, S: 2, M: 3, L: 4, XL: 5, '2XL': 6, '3XL': 7, '4XL': 8, '5XL': 9, '6XL': 10 };
+const ST_RANG_LBL = { 1: 'XS', 2: 'S', 3: 'M', 4: 'L', 5: 'XL', 6: '2XL', 7: '3XL', 8: '4XL', 9: '5XL', 10: '6XL' };
+const ST_MONAT = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+const ST_QUART = ['Q1 (Jan–Mär)', 'Q2 (Apr–Jun)', 'Q3 (Jul–Sep)', 'Q4 (Okt–Dez)'];
+function stJahrM(d) { const m = String(d || '').match(/^(\d{4})-(\d{2})/); return m ? { j: m[1], m: m[2] } : null; }
+function stRang(g) {
+  const s = String(g || '').trim().replace(/\s+/g, '').toUpperCase();
+  if (!s || s === 'EINHEITSGRÖSSE') return s ? { r: 0, einheit: true } : null;
+  if (/^\d+(\.\d+)?$/.test(s)) return { r: parseFloat(s), txt: false };
+  const rg = s.match(/^(\d+)-(\d+)$/); if (rg) return { r: (parseFloat(rg[1]) + parseFloat(rg[2])) / 2, txt: false };
+  if (ST_RANG[s]) return { r: ST_RANG[s], txt: true };
+  return null;
+}
+function stGueltigBest(s) { const storno = new Set(s.bestellungen.filter(b => b.status === 'storniert').map(b => b.nr)); return { storno, bMap: Object.fromEntries(s.bestellungen.map(b => [b.nr, b])) }; }
+function stPosDatum(p, bMap) { return p.datum || (bMap[p.nr] && bMap[p.nr].datum) || ''; }
+function stJahre(s) {
+  const { storno, bMap } = stGueltigBest(s);
+  const set = new Set();
+  s.ausgaben.forEach(a => { const j = stJahrM(a.datum); if (j) set.add(j.j); });
+  s.positionen.forEach(p => { if (storno.has(p.nr)) return; const j = stJahrM(stPosDatum(p, bMap)); if (j) set.add(j.j); });
+  s.bestellungen.forEach(b => { if (b.status === 'storniert') return; const j = stJahrM(b.datum); if (j) set.add(j.j); });
+  return [...set].sort().reverse();
+}
+/* Grössen eines Artikels bei aktiven Mitarbeitern: Verteilung, ausreisser-robuste Ø-Grösse, häufigste Grösse */
+function stGroessen(s, aid) {
+  const a = s.artikel.find(y => y.id === aid) || {};
+  const cnt = {}; const txtW = [], numW = []; let einh = 0;
+  s.mitarbeiter.filter(m => m.status === 'aktiv').forEach(m => {
+    const v = m.groessen && m.groessen[aid]; if (!v || !v.g) return;
+    cnt[v.g] = (cnt[v.g] || 0) + 1;
+    const r = stRang(v.g);
+    if (!r) return;
+    if (r.einheit) einh++;
+    else if (r.txt) txtW.push(r.r);
+    else numW.push(r.r);
+  });
+  const liste = Object.entries(cnt).map(([g, k]) => ({ g, k })).sort((x, y) => variantCmp(a, x, y));
+  let avg = null, avgR = null, sonder = 0;
+  const n = txtW.length + numW.length + einh;
+  if (einh && !txtW.length && !numW.length) {
+    avg = 'Einheitsgrösse';
+  } else if (txtW.length >= numW.length && txtW.length) {
+    const ar = txtW.reduce((t, x) => t + x, 0) / txtW.length;
+    avgR = Math.round(ar * 10) / 10;
+    const z = Math.max(1, Math.min(10, Math.round(ar)));
+    avg = ST_RANG_LBL[z] || String(z);
+  } else if (numW.length) {
+    /* Bei Konfektionsgrössen (z. B. 44–62) verzerren einzelne Lang-/Sondergrössen (z. B. 112, 208) das Mittel */
+    const std = numW.filter(x => x >= 20 && x <= 70);
+    const basis = (std.length >= numW.length * 0.7 && std.length < numW.length) ? std : numW;
+    sonder = numW.length - basis.length;
+    const ar = basis.reduce((t, x) => t + x, 0) / basis.length;
+    avgR = Math.round(ar * 10) / 10;
+    const zahlen = artikelGroessen(a).filter(g => /^\d+$/.test(g)).map(Number).filter(x => !sonder || (x >= 20 && x <= 70));
+    avg = zahlen.length ? String(zahlen.reduce((b, x) => Math.abs(x - ar) < Math.abs(b - ar) ? x : b, zahlen[0])) : String(Math.round(ar));
+  }
+  const hfg = liste.slice().sort((x, y) => y.k - x.k || variantCmp(a, x, y))[0];
+  return { cnt, liste, n, avg, avgR, sonder, hfg: hfg ? hfg.g : '', anzahl: liste.reduce((t, x) => t + x.k, 0) };
+}
+function statistikData(s, jahr = '', basis = 'auto') {
+  jahr = String(jahr || '');
+  const { storno, bMap } = stGueltigBest(s);
+  const imJ = d => !jahr || String(d || '').startsWith(jahr);
+  const aus = s.ausgaben.filter(a => imJ(a.datum));
+  const bst = s.bestellungen.filter(b => b.status !== 'storniert' && imJ(b.datum));
+  const pos = s.positionen.filter(p => !storno.has(p.nr) && imJ(stPosDatum(p, bMap)));
+  const art = id => s.artikel.find(a => a.id === id) || { name: id, code: '', kategorie: '' };
+  const maOf = id => s.mitarbeiter.find(m => m.id === id) || null;
+  const maAktiv = s.mitarbeiter.filter(m => m.status === 'aktiv');
+  const stk = {}, stkP = {}, stkProf = {};
+  aus.forEach(a => { stk[a.aid] = (stk[a.aid] || 0) + (Number(a.menge) || 0); });
+  pos.forEach(p => { stkP[p.aid] = (stkP[p.aid] || 0) + (Number(p.bestellt) || 0); });
+  maAktiv.forEach(m => Object.entries(m.groessen || {}).forEach(([aid, v]) => { if (v && v.g) stkProf[aid] = (stkProf[aid] || 0) + 1; }));
+  const top = obj => Object.entries(obj).filter(([, n]) => n > 0).map(([id, n]) => ({ id, name: art(id).name, stk: n })).sort((a, b) => b.stk - a.stk || a.name.localeCompare(b.name, 'de'));
+  const topAus = top(stk).slice(0, 10), topBest = top(stkP).slice(0, 10), topProf = top(stkProf).slice(0, 10);
+  let groessenBasis = basis;
+  if (!['ausgaben', 'bestellt', 'profile'].includes(groessenBasis)) groessenBasis = topAus.length ? 'ausgaben' : (topBest.length ? 'bestellt' : 'profile');
+  const beliebt = groessenBasis === 'ausgaben' ? topAus : (groessenBasis === 'bestellt' ? topBest : topProf);
+  const groessenTop = beliebt.slice(0, 10).map(x => ({ ...x, ...stGroessen(s, x.id) }));
+  /* Monatsverlauf: gewähltes Jahr (Jan–Dez) oder letzte 12 Monate */
+  const monate = [];
+  if (jahr) ST_MONAT.forEach((m, i) => monate.push({ key: jahr + '-' + pad(i + 1), lbl: m, jahr, stk: 0, best: 0 }));
+  else { const now = new Date(); for (let i = 11; i >= 0; i--) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); monate.push({ key: d.getFullYear() + '-' + pad(d.getMonth() + 1), lbl: ST_MONAT[d.getMonth()], jahr: String(d.getFullYear()), stk: 0, best: 0 }); } }
+  aus.forEach(a => { const j = stJahrM(a.datum); if (!j) return; const m = monate.find(x => x.key === j.j + '-' + j.m); if (m) m.stk += Number(a.menge) || 0; });
+  pos.forEach(p => { const j = stJahrM(stPosDatum(p, bMap)); if (!j) return; const m = monate.find(x => x.key === j.j + '-' + j.m); if (m) m.best += Number(p.bestellt) || 0; });
+  /* Saison / Quartale Q1–Q4 */
+  const quartale = ST_QUART.map((lbl, i) => ({ q: i + 1, lbl, stk: 0, best: 0 }));
+  aus.forEach(a => { const j = stJahrM(a.datum); if (j) quartale[Math.floor((parseInt(j.m, 10) - 1) / 3)].stk += Number(a.menge) || 0; });
+  pos.forEach(p => { const j = stJahrM(stPosDatum(p, bMap)); if (j) quartale[Math.floor((parseInt(j.m, 10) - 1) / 3)].best += Number(p.bestellt) || 0; });
+  /* Jahresvergleich (immer alle Jahre) */
+  const jahreStat = stJahre(s).map(j => ({
+    jahr: j,
+    stk: s.ausgaben.filter(a => String(a.datum).startsWith(j)).reduce((t, a) => t + (Number(a.menge) || 0), 0),
+    buch: s.ausgaben.filter(a => String(a.datum).startsWith(j)).length,
+    best: s.positionen.filter(p => !storno.has(p.nr) && String(stPosDatum(p, bMap)).startsWith(j)).reduce((t, p) => t + (Number(p.bestellt) || 0), 0),
+    bestellungen: s.bestellungen.filter(b => b.status !== 'storniert' && String(b.datum).startsWith(j)).length
+  }));
+  /* Auswertung nach Kategorie */
+  const katMap = {};
+  const katEntry = k => { const n = k || 'Ohne Kategorie'; return katMap[n] || (katMap[n] = { kat: n, aus: 0, best: 0, lager: 0, profile: 0, artikel: 0 }); };
+  s.artikel.filter(a => a.aktiv !== false).forEach(a => { katEntry(a.kategorie).artikel++; });
+  aus.forEach(a => { katEntry(art(a.aid).kategorie).aus += Number(a.menge) || 0; });
+  pos.forEach(p => { katEntry(art(p.aid).kategorie).best += Number(p.bestellt) || 0; });
+  s.lager.forEach(l => { if (l.bestand > 0) katEntry(art(l.aid).kategorie).lager += Number(l.bestand) || 0; });
+  Object.entries(stkProf).forEach(([aid, n]) => { katEntry(art(aid).kategorie).profile += n; });
+  const kategorien = Object.values(katMap).sort((a, b) => b.aus - a.aus || b.best - a.best || b.profile - a.profile || a.kat.localeCompare(b.kat, 'de'));
+  /* Lagerquote: Anteil der direkt ab Lager bedienten Mitarbeiter-Anforderungen */
+  const direktAus = aus.filter(a => a.quelle === 'lager').reduce((t, a) => t + (Number(a.menge) || 0), 0);
+  const posMa = pos.filter(p => p.mid !== LAGER_MID);
+  const posLager = posMa.reduce((t, p) => t + (Number(p.ausLager) || 0), 0);
+  const posBest = posMa.reduce((t, p) => t + (Number(p.bestellt) || 0), 0);
+  const abLager = Math.max(posLager, direktAus);
+  const lagerQuote = (abLager + posBest) > 0 ? Math.round(abLager / (abLager + posBest) * 100) : null;
+  /* Lagerbestand ohne aktuellen Mitarbeiter-Bedarf (Ladenhüter / Überbestand-Hinweis) */
+  const bdKeys = new Set();
+  maAktiv.forEach(m => Object.entries(m.groessen || {}).forEach(([aid, v]) => { if (v && v.g) bdKeys.add(lagerKey(aid, v.g, v.l)); }));
+  const ladenhueter = s.lager.filter(l => (l.bestand || 0) > 0 && !bdKeys.has(lagerKey(l.aid, l.g, l.l)))
+    .map(l => ({ aid: l.aid, name: art(l.aid).name, g: l.g, l: l.l || '', bestand: l.bestand }))
+    .sort((a, b) => b.bestand - a.bestand || a.name.localeCompare(b.name, 'de'));
+  /* Grössenwechsel (Historie) */
+  const histImJ = s.groessenhistorie.filter(h => imJ(h.datum) && h.alt && h.neu && h.neu !== 'zurückgesetzt').length;
+  /* Ausgaben pro Mitarbeiter und pro Funktion */
+  const ma = {};
+  aus.forEach(a => { const o = ma[a.mid] = ma[a.mid] || { id: a.mid, name: a.name || maName(maOf(a.mid)), stk: 0, buch: 0 }; o.stk += Number(a.menge) || 0; o.buch++; });
+  const topMa = Object.values(ma).map(o => { const m = maOf(o.id) || {}; return { ...o, funktion: m.funktion || '', status: m.status || '' }; }).sort((a, b) => b.stk - a.stk).slice(0, 10);
+  const fn = {};
+  Object.values(ma).forEach(o => { const m = maOf(o.id) || {}; const f = m.funktion || 'ohne Funktion'; const e = fn[f] = fn[f] || { funktion: f, ma: 0, stk: 0 }; e.stk += o.stk; e.ma++; });
+  const funktionen = Object.values(fn).sort((a, b) => b.stk - a.stk);
+  /* Grössenverteilung aller aktiven Mitarbeiter (alle Artikel) */
+  const gv = {};
+  maAktiv.forEach(m => Object.values(m.groessen || {}).forEach(v => { if (v && v.g) gv[v.g] = (gv[v.g] || 0) + 1; }));
+  const grVerteilung = Object.entries(gv).map(([g, k]) => ({ g, k })).sort((x, y) => {
+    const rx = stRang(x.g), ry = stRang(y.g);
+    const ox = !rx ? 3 : rx.txt ? 0 : rx.einheit ? 2 : 1, oy = !ry ? 3 : ry.txt ? 0 : ry.einheit ? 2 : 1;
+    if (ox !== oy) return ox - oy;
+    if (rx && ry && rx.r !== ry.r) return rx.r - ry.r;
+    return String(x.g).localeCompare(String(y.g), 'de', { numeric: true });
+  });
+  /* Mindestbestand-Count unabhängig von globalem S */
+  let mindestN = 0;
+  s.artikel.filter(a => a.aktiv !== false).forEach(a => mindestEintraege(a).forEach(x => { const b = s.lager.filter(l => l.aid === a.id && l.g === x.g && (l.l || '') === x.l).reduce((t, l) => t + (l.bestand || 0), 0); if (b < x.n) mindestN++; }));
+  /* Artikelgesamtreihe für Tabelle/Export */
+  const ids = new Set([...Object.keys(stk), ...Object.keys(stkP), ...Object.keys(stkProf)]);
+  const artikelReihe = [...ids].map(id => ({ id, name: art(id).name, code: art(id).code || '', kat: art(id).kategorie || '', stk: stk[id] || 0, best: stkP[id] || 0, ...stGroessen(s, id) })).sort((a, b) => b.stk - a.stk || b.best - a.best || b.anzahl - a.anzahl || a.name.localeCompare(b.name, 'de'));
+  const letzte = s.ausgaben.slice().sort((a, b) => String(b.datum).localeCompare(String(a.datum)))[0] || null;
+  const ausStk = aus.reduce((t, a) => t + (Number(a.menge) || 0), 0);
+  return {
+    jahr, jahre: stJahre(s), monate, quartale, jahreStat, topAus, topBest, topProf, groessenTop, groessenBasis, kategorien, ladenhueter, topMa, funktionen, grVerteilung, artikelReihe, letzte,
+    kpi: {
+      ausStk, ausBuch: aus.length,
+      ausProMa: maAktiv.length ? Math.round(ausStk / maAktiv.length * 10) / 10 : 0,
+      bestStk: pos.reduce((t, p) => t + (Number(p.bestellt) || 0), 0), bestellungen: bst.length,
+      offen: bst.filter(b => ['offen', 'bestellt', 'teilweise geliefert'].includes(b.status)).length,
+      artikelAktiv: s.artikel.filter(a => a.aktiv !== false).length,
+      maAktiv: maAktiv.length, maMitGroessen: maAktiv.filter(m => Object.keys(m.groessen || {}).length).length,
+      groessenEintraege: maAktiv.reduce((t, m) => t + Object.keys(m.groessen || {}).length, 0),
+      anzahlArtAus: Object.keys(stk).length, anzahlMaAus: Object.keys(ma).length,
+      staerkster: topAus[0] || null, staerksterProf: topProf[0] || null,
+      maxMonat: monate.reduce((b, m) => m.stk > b.stk ? m : b, { stk: -1 }) || null,
+      lagerQuote, abLager, posBest, histImJ,
+      ladenhueterStk: ladenhueter.reduce((t, x) => t + x.bestand, 0),
+      mindest: mindestN, lager: s.lager.reduce((t, l) => t + (l.bestand || 0), 0)
+    }
+  };
+}
+function statistikBlatt(wb, s) {
+  const st = statistikData(s, '');
+  const ws = wb.addWorksheet('Statistik', { views: [{ showGridLines: false }] });
+  ws.getCell('A1').value = 'Statistik'; ws.getCell('A1').font = { bold: true, size: 18, color: { argb: 'FF005C59' } };
+  ws.getCell('A2').value = 'Diese Auswertung wird beim Speichern im Tool aus den Daten dieser Datei berechnet und hier abgelegt. Sie ist eine Momentaufnahme – massgebend sind die Blätter Ausgaben, Bestellpositionen, Bestellungen und Grössen.'; ws.getCell('A2').font = { italic: true, color: { argb: 'FF6C757D' } };
+  ws.getCell('A3').value = 'Berechnet am'; ws.getCell('A3').font = { bold: true }; ws.getCell('B3').value = new Date().toLocaleString('de-CH');
+  let y = 5;
+  const titel = t => { ws.getCell('A' + y).value = t; ws.getCell('A' + y).font = { bold: true, size: 13, color: { argb: 'FF005C59' } }; y++; };
+  const tabelle = (headers, rows) => {
+    const hr = ws.getRow(y); headers.forEach((h, i) => { const c = hr.getCell(i + 1); c.value = h; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = XL_STYLE.head; c.border = XL_BORDER; c.alignment = { vertical: 'middle', wrapText: true }; });
+    y++;
+    rows.forEach((r, ri) => { const row = ws.getRow(y); r.forEach((v, i) => { const c = row.getCell(i + 1); c.value = v === '' ? null : v; c.border = XL_BORDER; c.alignment = { vertical: 'middle' }; if (ri % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFAFBFB' } }; }); y++; });
+    y += 2;
+  };
+  const k = st.kpi;
+  titel('Kennzahlen (alle Jahre)');
+  tabelle(['Kennzahl', 'Wert'], [['Ausgaben an Mitarbeiter (Stk)', k.ausStk], ['Ausgaben-Buchungen', k.ausBuch], ['Ø Ausgaben pro aktivem Mitarbeiter', k.ausProMa], ['Bestellt (Stk, ohne Storno)', k.bestStk], ['Bestellungen', k.bestellungen], ['davon offen', k.offen], ['Lagerquote (direkt ab Lager)', k.lagerQuote !== null ? k.lagerQuote + ' %' : '–'], ['Aktive Mitarbeiter', k.maAktiv], ['Aktive Mitarbeiter mit Grössen', k.maMitGroessen], ['Grösseneinträge aktiv', k.groessenEintraege], ['Artikel im Sortiment (aktiv)', k.artikelAktiv], ['Lagerbestand gesamt (Stk)', k.lager], ['Lagerbestand ohne aktiven Bedarf (Stk)', k.ladenhueterStk], ['Grössen unter Mindestbestand', k.mindest], ['Meist benutzter Artikel', k.staerkster ? k.staerkster.name + ' (' + k.staerkster.stk + ' Stk)' : '–']]);
+  titel('Zeitraum: Ausgaben und Bestellungen');
+  const zr = [['Gesamt (alle Jahre)', st.kpi.ausStk, st.kpi.ausBuch, st.kpi.bestStk, st.kpi.bestellungen], ...st.jahreStat.map(j => [j.jahr, j.stk, j.buch, j.best, j.bestellungen]), ...st.monate.filter(m => m.stk || m.best).map(m => [m.lbl + ' ' + m.jahr, m.stk, '', m.best, ''])];
+  tabelle(['Zeitraum', 'Ausgaben (Stk)', 'Ausgaben (Buchungen)', 'Bestellt (Stk)', 'Bestellungen'], zr);
+  titel('Saison / Quartale (alle Jahre)');
+  tabelle(['Quartal', 'Ausgaben (Stk)', 'Bestellt (Stk)'], st.quartale.map(q => [q.lbl, q.stk, q.best]));
+  titel('Kategorien');
+  tabelle(['Kategorie', 'Aktive Artikel', 'Ausgaben (Stk)', 'Bestellt (Stk)', 'Lager (Stk)', 'Mitarbeiterprofile'], st.kategorien.length ? st.kategorien.map(c => [c.kat, c.artikel, c.aus, c.best, c.lager, c.profile]) : [['–', '', '', '', '', '']]);
+  titel('Artikel (sortiert nach Ausgaben)');
+  tabelle(['Artikel-ID', 'Artikel', 'Artikelcode', 'Ausgaben (Stk)', 'Bestellt (Stk)', 'Grössen bei aktiven MA', 'Ø-Grösse', 'Häufigste Grösse', 'Grössenverteilung'], st.artikelReihe.length ? st.artikelReihe.map(a => [a.id, a.name, a.code, a.stk, a.best, a.anzahl, a.avg || '', a.hfg || '', a.liste.map(x => x.g + ': ' + x.k).join(', ')]) : [['–', 'Noch keine Artikel vorhanden', '', '', '', '', '', '', '']]);
+  titel('Mitarbeiter (Ausgaben im Zeitraum aller Jahre)');
+  const maAlle = s.mitarbeiter.map(m => { const a = s.ausgaben.filter(x => x.mid === m.id); return [m.id, maName(m), m.funktion || '', m.status, a.reduce((t, x) => t + (Number(x.menge) || 0), 0), a.length]; }).filter(r => r[4] > 0).sort((a, b) => b[4] - a[4]);
+  tabelle(['Mitarbeiter-ID', 'Mitarbeiter', 'Funktion', 'Status', 'Ausgaben (Stk)', 'Buchungen'], maAlle.length ? maAlle : [['–', 'Noch keine Ausgaben erfasst', '', '', '', '']]);
+  titel('Grössenverteilung (aktive Mitarbeiter, alle Artikel)');
+  tabelle(['Grösse', 'Anzahl Einträge'], st.grVerteilung.length ? st.grVerteilung.map(x => [x.g, x.k]) : [['–', '']]);
+  [22, 40, 16, 15, 15, 14, 12, 14, 40].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  return ws;
+}
+
 async function exportWorkbook(state) {
   const s = state;
   const wb = new ExcelJS.Workbook();
@@ -1467,7 +1441,7 @@ async function exportWorkbook(state) {
     ['Artikel aktiv / total', aktArt.length + ' / ' + s.artikel.length],
     ['Lagerpositionen', s.lager.filter(l => l.bestand > 0).length],
     ['Lagerbestand gesamt (Stk)', s.lager.reduce((a, l) => a + (l.bestand || 0), 0)],
-    ['Grössen unter Mindestbestand', (function () { const out = []; S.artikel.filter(a => a.aktiv !== false).forEach(a => mindestEintraege(a).forEach(x => { const b = S.lager.filter(l => l.aid === a.id && l.g === x.g && (l.l || '') === x.l).reduce((t, l) => t + (l.bestand || 0), 0); if (b < x.n) out.push(1); })); return out.length; })()],
+    ['Grössen unter Mindestbestand', (function () { const out = []; s.artikel.filter(a => a.aktiv !== false).forEach(a => mindestEintraege(a).forEach(x => { const b = s.lager.filter(l => l.aid === a.id && l.g === x.g && (l.l || '') === x.l).reduce((t, l) => t + (l.bestand || 0), 0); if (b < x.n) out.push(1); })); return out.length; })()],
     ['Bestellungen', s.bestellungen.length],
     ['Ausgaben', s.ausgaben.reduce((a, x) => a + x.menge, 0) + ' Stk in ' + s.ausgaben.length + ' Buchungen']
   ];
@@ -1477,7 +1451,7 @@ async function exportWorkbook(state) {
   ov.getCell(yy++, 1).value = 'Blätter dieser Datenbank'; ov.getCell(yy - 1, 1).font = { bold: true, size: 13, color: { argb: 'FF005C59' } };
   [['Mitarbeiter', 'Übersicht aller Mitarbeiter mit Grössen pro Artikel (zum Lesen und Drucken).'], ['Grössen', 'Detaildaten: eine Zeile pro Mitarbeiter und Artikel (wird beim Laden verwendet).'], ['Lager', 'Lagerbestand je Artikel, Grösse und Länge inkl. Bedarf und fehlenden Stück zum Mindestbestand. Mindestbestände stehen im Blatt Artikel.'],
     ['Ausgaben', 'Chronologisches Protokoll aller Ausgaben an Mitarbeiter.'], ['Bestellungen', 'Bestellungen mit Status und Summen.'], ['Bestellpositionen', 'Alle Positionen der Bestellungen inkl. Mengen aus Lager / Bestellung.'],
-    ['Grössenhistorie', 'Protokoll der Grössenänderungen.'], ['Protokoll', 'Änderungsprotokoll des Tools.']].forEach(r => { ov.getCell(yy, 1).value = r[0]; ov.getCell(yy, 1).font = { bold: true }; ov.getCell(yy, 2).value = r[1]; yy++; });
+    ['Grössenhistorie', 'Protokoll der Grössenänderungen.'], ['Protokoll', 'Änderungsprotokoll des Tools.'], ['Statistik', 'Auswertung: meist benutzte Artikel, Top 10 bestellt, Durchschnittsgrössen, Jahres- und Monatsvergleich. Wird beim Speichern neu berechnet.']].forEach(r => { ov.getCell(yy, 1).value = r[0]; ov.getCell(yy, 1).font = { bold: true }; ov.getCell(yy, 2).value = r[1]; yy++; });
 
   /* Artikel */
   const aws = sheetFromRows(wb, 'Artikel', ['Artikel-ID', 'Artikel', 'Artikelcode', 'Kategorie', 'Schnitt', 'Grössentyp', 'Grössen', 'Aktiv', 'Mindestbestände (Grösse: Stk)'], arts.map(a => [a.id, a.name, a.code || '', a.kategorie || '', a.schnitt || '', a.typ || 'textil', a.groessen || '', a.aktiv === false ? 'nein' : 'ja', mindestText(a)]), [10, 40, 16, 16, 14, 14, 60, 7, 46], { rowStyle: row => { if (row.getCell(9).value) { row.getCell(9).font = { bold: true, color: { argb: 'FF005C59' } }; } } });
@@ -1528,6 +1502,9 @@ async function exportWorkbook(state) {
   /* Protokoll */
   sheetFromRows(wb, 'Protokoll', ['Zeitpunkt', 'Aktion', 'Details'], s.protokoll.map(p => [new Date(p.zeit), p.aktion, p.detail || '']), [18, 26, 90], { zebra: true });
   const pw = wb.getWorksheet('Protokoll'); pw.getColumn(1).numFmt = 'DD.MM.YYYY HH:MM';
+
+  /* Statistik (wird beim Speichern aus den Daten dieser Datei berechnet) */
+  statistikBlatt(wb, s);
   return wb.xlsx.writeBuffer();
 }
 
@@ -1738,18 +1715,19 @@ const ICON = {
   download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
   tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+  chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
   refresh: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>'
 };
 const ic = (n, s = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${s}>${ICON[n] || ''}</svg>`;
 
 const NAV = [
-  ['dashboard', 'dash', 'Übersicht'], ['mitarbeiter', 'users', 'Mitarbeiter'], ['lager', 'box', 'Lager'], ['artikel', 'tag', 'Artikel'], ['bestellen', 'cart', 'Bestellen'], ['bestellungen', 'list', 'Bestellungen'], ['daten', 'db', 'Daten & Excel'], ['hilfe', 'help', 'Hilfe']
+  ['dashboard', 'dash', 'Übersicht'], ['mitarbeiter', 'users', 'Mitarbeiter'], ['lager', 'box', 'Lager'], ['artikel', 'tag', 'Artikel'], ['bestellen', 'cart', 'Bestellen'], ['bestellungen', 'list', 'Bestellungen'], ['statistik', 'chart', 'Statistik'], ['daten', 'db', 'Daten & Excel'], ['hilfe', 'help', 'Hilfe']
 ];
-const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail': 'Mitarbeiterprofil', lager: 'Lager', artikel: 'Artikel verwalten', bestellen: 'Bestellung erfassen', bestellungen: 'Bestellungen', daten: 'Daten & Excel-Datenbank', hilfe: 'Hilfe' };
+const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail': 'Mitarbeiterprofil', lager: 'Lager', artikel: 'Artikel verwalten', bestellen: 'Bestellung erfassen', bestellungen: 'Bestellungen', statistik: 'Statistik', daten: 'Daten & Excel-Datenbank', hilfe: 'Hilfe' };
 const STATUS_BADGE = { offen: 'warn', erledigt: 'ok', bestellt: 'petrol', 'teilweise geliefert': 'warn', geliefert: 'ok', storniert: 'grey' };
 
 let route = { view: 'dashboard', param: null };
-const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true };
+const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', addMenge: 1, addVermerk: '', nurProfil: true, statJahr: '', statBasis: 'auto' };
 
 /* ---------- Grundgerüst ---------- */
 function toast(msg, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3600); }
@@ -1793,7 +1771,7 @@ function render() {
   const rk = route.view + '|' + (route.param || '');
   const sameView = rk === lastRenderKey; lastRenderKey = rk;
   const st = c.scrollTop, sl = c.scrollLeft;
-  const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, bestellungen: viewBestellungen, daten: viewDaten, hilfe: viewHilfe };
+  const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, bestellungen: viewBestellungen, statistik: viewStatistik, daten: viewDaten, hilfe: viewHilfe };
   c.innerHTML = (fns[route.view] || viewDashboard)() || '';
   /* Gleiche Ansicht neu gezeichnet (z. B. Lager +/−): Scrollposition beibehalten, sonst nach oben */
   if (sameView) { c.scrollTop = st; c.scrollLeft = sl; } else c.scrollTop = 0;
@@ -1804,10 +1782,10 @@ function welcomeHtml() {
   return `<div class="welcome">
   <div class="logo">ZOO <span>BASEL</span></div>
   <div class="mt1" style="font-size:18px;color:#495057">Arbeitskleider Tierpflege</div>
-  <p>Alle Daten werden in einer Excel-Datei auf diesem PC gespeichert. Wählen Sie eine bestehende Datenbank oder legen Sie eine neue mit den 85 Tierpflege-Mitarbeitern aus der Grössenliste an.</p>
+  <p>Alle Daten (Mitarbeiter, Artikel, Grössen, Lager, Bestellungen und Statistik) liegen ausschliesslich in Ihrer Excel-Datei auf diesem PC. Im Tool selbst sind keine Personen- oder Artikeldaten hinterlegt.</p>
   <div class="opts">
-   <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Neue Datenbank anlegen</h3><p>Startet mit der aktuellen Mitarbeiterliste Tierpflege (89 Personen) inkl. Grössen aus der Liste 2024 und dem Artikelstamm Zolli. Lagerbestand überall 0.</p></div>
    <div class="opt" data-act="welcome-open"><div class="ic">${ic('open')}</div><h3>Bestehende Excel-Datei öffnen</h3><p>Wählt eine mit diesem Tool erstellte Arbeitskleider-Datenbank (.xlsx) aus. Sie wird als Datenbank verbunden.</p></div>
+   <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Leere Datenbank anlegen</h3><p>Startet mit einer leeren Datenbank ohne Mitarbeiter und Artikel. Ideal für einen Neuaufbau.</p></div>
   </div>
   <p class="small mt2">Empfohlen: Edge oder Chrome verwenden – damit kann das Tool direkt in dieselbe Datei zurückspeichern.</p></div>`;
 }
@@ -1844,6 +1822,74 @@ function viewDashboard() {
      <div class="card-b flush" style="max-height:340px;overflow:auto">${ms.length ? `<ul class="list-plain">${ms.map(x => `<li><span class="chip">${esc(groessenText(x.g, x.l))}</span><span>${esc(x.a.name)}</span><span class="t"><span class="low">${x.best}</span> / ${x.mindest} Stk${x.offen ? ' · ' + x.offen + ' bestellt' : ''}</span></li>`).join('')}</ul>` : `<div class="empty">${ic('check')}<div class="mt1">Alle Grössen mit Mindestbestand sind ausreichend an Lager.</div></div>`}</div></div>
    <div class="card"><div class="card-h"><h2>Letzte Aktivitäten</h2></div><div class="card-b flush"><ul class="list-plain">${S.protokoll.slice(0, 12).map(p => `<li><span>${esc(p.aktion)}</span><span class="muted small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%">${esc(p.detail || '')}</span><span class="t">${fmtDateTime(p.zeit)}</span></li>`).join('') || '<li class="muted">Noch keine Einträge.</li>'}</ul></div></div>
   </div></div>`;
+}
+
+/* ---------- Statistik (alles wird aus der Excel-Datenbank berechnet) ---------- */
+function stBar(rows, valKey, max, cls = '') {
+  const W = 150; const mx = max || Math.max(1, ...rows.map(r => r[valKey]));
+  return `<div class="hbars">${rows.map(r => `<div class="hbrow"><span class="hbl" title="${esc(r.lbl)}">${esc(r.lbl)}</span><span class="hb" title="${r[valKey]} Stk"><i style="width:${Math.max(2, Math.round(r[valKey] / mx * 100))}%" class="${r[valKey] ? cls : 'zero'}"></i></span><b class="hbn">${r[valKey]}</b></div>`).join('')}</div>`;
+}
+function viewStatistik() {
+  const st = statistikData(S, UI.statJahr, UI.statBasis);
+  const k = st.kpi;
+  const jahrSel = [['', 'Alle Jahre'], ...st.jahre.map(j => [j, j])].map(([v, l]) => `<option value="${v}" ${UI.statJahr === v ? 'selected' : ''}>${l}</option>`).join('');
+  const maxM = Math.max(1, ...st.monate.map(m => Math.max(m.stk, m.best)));
+  const chart = `<div class="vchart">${st.monate.map(m => `<div class="vcol" title="${esc(m.lbl)} ${m.jahr}: ${m.stk} Stk ausgegeben, ${m.best} Stk bestellt"><div class="vbars"><i class="ba" style="height:${m.stk ? Math.max(3, Math.round(m.stk / maxM * 150)) : 0}px"></i><i class="bb" style="height:${m.best ? Math.max(3, Math.round(m.best / maxM * 150)) : 0}px"></i></div><span class="vl ${m.stk || m.best ? 'on' : ''}">${m.lbl}</span><span class="vv">${m.stk && m.best ? m.stk + '/' + m.best : (m.stk || m.best || '')}</span></div>`).join('')}</div>
+    <div class="legend"><span><i class="ba"></i> Ausgaben (Stk)</span><span><i class="bb"></i> Bestellt (Stk)</span></div>`;
+  const maxQ = Math.max(1, ...st.quartale.map(q => Math.max(q.stk, q.best)));
+  const qHtml = `<div class="qgrid">${st.quartale.map(q => `<div class="qcard"><div class="qlbl">${esc(q.lbl)}</div><div class="qbars"><div class="qb"><span class="qbt">Ausg.</span><span class="hb"><i style="width:${q.stk ? Math.max(4, Math.round(q.stk / maxQ * 100)) : 0}%" class="${q.stk ? '' : 'zero'}"></i></span><b>${q.stk}</b></div><div class="qb"><span class="qbt">Best.</span><span class="hb"><i style="width:${q.best ? Math.max(4, Math.round(q.best / maxQ * 100)) : 0}%" class="${q.best ? 'bb' : 'zero'}"></i></span><b>${q.best}</b></div></div></div>`).join('')}</div>`;
+  const jahreRows = st.jahreStat.map(j => ({ lbl: j.jahr, stk: j.stk, best: j.best, buch: j.buch, n: j.bestellungen }));
+  const topAusRows = st.topAus.map(x => ({ lbl: x.name, stk: x.stk }));
+  const topBestRows = st.topBest.map(x => ({ lbl: x.name, stk: x.stk }));
+  const gt = st.groessenTop;
+  const basisLbl = { ausgaben: 'Ausgaben', bestellt: 'Bestellt', profile: 'Profile' }[st.groessenBasis];
+  const basisEinh = st.groessenBasis === 'profile' ? ' MA' : ' Stk';
+  const gtHtml = gt.length ? `<table class="tbl st-tbl"><thead><tr><th>#</th><th>Artikel</th><th class="num">${basisLbl}</th><th class="num">MA mit Grösse</th><th class="num">Ø-Grösse</th><th>Häufigste</th><th style="min-width:220px">Verteilung (aktive Mitarbeiter)</th></tr></thead><tbody>${gt.map((a, i) => `<tr><td class="muted">${i + 1}</td><td>${esc(a.name)}</td><td class="num">${a.stk}${basisEinh}</td><td class="num">${a.anzahl}</td><td class="num bold">${a.avg ? `<span class="chip ${a.avg === 'Einheitsgrösse' ? 'empty' : ''}">${esc(a.avg)}</span>${a.avgR !== null ? `<div class="muted small" title="${a.sonder ? 'Ohne ' + a.sonder + ' Sondergrössen berechnet' : ''}">Ø ${String(a.avgR).replace('.', ',')}${a.sonder ? '*' : ''}</div>` : ''}` : '<span class="muted">–</span>'}</td><td>${a.hfg ? `<span class="chip ${a.hfg === 'Einheitsgrösse' ? 'empty' : ''}">${esc(a.hfg)}</span>` : '<span class="muted">–</span>'}</td><td class="dist-cell"><div class="dist">${a.liste.map(x => `<span class="dseg ${x.g === a.hfg ? 'top' : ''}" title="${esc(x.g)}: ${x.k} MA"><span>${esc(x.g)}</span><b>${x.k}</b></span>`).join('')}</div></td></tr>`).join('')}</tbody></table>` : `<div class="empty">Noch keine Daten für diese Auswahl vorhanden.</div>`;
+  const maRows = st.topMa.map(m => ({ lbl: m.name + (m.funktion ? ' · ' + m.funktion : ''), stk: m.stk }));
+  const fnMax = Math.max(1, ...st.funktionen.map(f => f.stk));
+  const fnHtml = st.funktionen.length ? st.funktionen.map(f => `<div class="hbrow"><span class="hbl" title="${esc(f.funktion)}">${esc(f.funktion)}<span class="muted small"> · ${f.ma} MA</span></span><span class="hb"><i style="width:${Math.max(2, Math.round(f.stk / fnMax * 100))}%"></i></span><b class="hbn">${f.stk}</b></div>`).join('') : '<div class="empty sm">Noch keine Ausgaben erfasst.</div>';
+  const katHtml = st.kategorien.length ? `<table class="tbl tbl-sm"><thead><tr><th>Kategorie</th><th class="num" title="Aktive Artikel">Art.</th><th class="num" title="Ausgaben (Stk)">Ausg.</th><th class="num" title="Bestellt (Stk)">Best.</th><th class="num" title="Lagerbestand (Stk)">Lager</th><th class="num" title="Grösseneinträge bei aktiven Mitarbeitern">Profile</th></tr></thead><tbody>${st.kategorien.map(c => `<tr><td class="bold">${esc(c.kat)}</td><td class="num muted">${c.artikel}</td><td class="num">${c.aus}</td><td class="num">${c.best}</td><td class="num">${c.lager}</td><td class="num">${c.profile}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Noch keine Artikel in der Datenbank.</div>';
+  const gvMax = Math.max(1, ...st.grVerteilung.map(x => x.k));
+  const gvHtml = st.grVerteilung.length ? `<div class="gv">${st.grVerteilung.map(x => `<div class="gvi"><span class="chip ${x.g === 'Einheitsgrösse' ? 'empty' : ''}">${esc(x.g)}</span><div class="hbar"><i style="height:${Math.max(4, Math.round(x.k / gvMax * 90))}px"></i></div><b>${x.k}</b></div>`).join('')}</div>` : '<div class="empty">Noch keine Grössen bei aktiven Mitarbeitern erfasst.</div>';
+  const lhHtml = st.ladenhueter.length ? `<ul class="list-plain">${st.ladenhueter.slice(0, 15).map(x => `<li><span class="chip">${esc(groessenText(x.g, x.l))}</span><span>${esc(x.name)}</span><span class="t"><b>${x.bestand} Stk</b> am Lager</span></li>`).join('')}</ul>${st.ladenhueter.length > 15 ? `<div class="small muted" style="padding:8px 14px">… und ${st.ladenhueter.length - 15} weitere Positionen</div>` : ''}` : '<div class="empty sm">Kein Lagerbestand ohne passenden Mitarbeiter-Bedarf.</div>';
+  const lz = st.letzte;
+  const zrLbl = UI.statJahr || 'alle Jahre';
+  const topKpi = k.staerkster ? { name: k.staerkster.name, sub: k.staerkster.stk + ' Stk ausgegeben' } : (k.staerksterProf ? { name: k.staerksterProf.name, sub: k.staerksterProf.stk + ' aktive Profile (noch 0 Ausg.)' } : { name: '–', sub: 'Noch keine Daten' });
+  return `<div class="page">
+  <div class="toolbar">
+    <label class="inline-lbl">Zeitraum</label><select id="stJahr" data-act="st-jahr">${jahrSel}</select>
+    <div class="spacer"></div>
+    <span class="small muted st-hint">${ic('db', 'width="15"')} Alle Werte werden live aus Ihrer Excel-Datenbank berechnet – im Tool selbst sind keine Daten hinterlegt.</span>
+  </div>
+  <div class="grid kpis">
+    <div class="kpi"><div class="l">Ausgaben ${esc(zrLbl === 'alle Jahre' ? 'total' : zrLbl)}</div><div class="v">${k.ausStk}</div><div class="s">${k.ausBuch} Buchungen · Ø ${String(k.ausProMa).replace('.', ',')} Stk/MA</div></div>
+    <div class="kpi"><div class="l">Ø Ausgaben pro Monat</div><div class="v">${st.monate.filter(m => m.stk).length ? String(Math.round(k.ausStk / Math.max(1, UI.statJahr ? 12 : st.monate.filter(m => m.stk).length) * 10) / 10).replace('.', ',') : 0}</div><div class="s">${UI.statJahr ? 'im Jahr ' + UI.statJahr : 'der aktiven Monate'}</div></div>
+    <div class="kpi warn"><div class="l">Bestellt</div><div class="v">${k.bestStk}</div><div class="s">${k.bestellungen} Bestellungen · ${k.offen} offen</div></div>
+    <div class="kpi"><div class="l">${k.staerkster ? 'Meist benutzt' : 'Meistgetragen'}</div><div class="v" style="font-size:17px;line-height:1.25;margin-top:8px">${esc(topKpi.name)}</div><div class="s">${esc(topKpi.sub)}</div></div>
+    <div class="kpi"><div class="l">Lagerquote</div><div class="v">${k.lagerQuote !== null ? k.lagerQuote + ' %' : '–'}</div><div class="s">${k.lagerQuote !== null ? k.abLager + ' ab Lager · ' + k.posBest + ' bestellt' : k.maMitGroessen + ' von ' + k.maAktiv + ' MA mit Grössen'}</div></div>
+    <div class="kpi ${k.mindest ? 'bad' : ''}"><div class="l">Lager</div><div class="v">${k.lager}</div><div class="s">${k.mindest ? k.mindest + ' Grössen unter Mindestbestand' : 'Mindestbestände eingehalten'} · ${k.artikelAktiv} Artikel</div></div>
+  </div>
+  <div class="card"><div class="card-h"><h2>${ic('chart', 'width="17"')} Monatsstatistik ${esc(zrLbl === 'alle Jahre' ? '(letzte 12 Monate)' : zrLbl)}</h2><div class="spacer"></div>${k.maxMonat && k.maxMonat.stk > 0 ? `<span class="small muted">Stärkster Monat: <b>${esc(k.maxMonat.lbl)} ${UI.statJahr ? '' : esc(k.maxMonat.jahr)}</b> mit ${k.maxMonat.stk} Stk</span>` : ''}</div><div class="card-b">${chart}</div></div>
+  <div class="card mt2"><div class="card-h"><h2>Saison & Quartale ${esc(zrLbl === 'alle Jahre' ? '(alle Jahre)' : zrLbl)}</h2><div class="spacer"></div><span class="small muted">Wann im Jahr werden am meisten Kleider ausgegeben und bestellt?</span></div><div class="card-b">${qHtml}</div></div>
+  <div class="grid cols2 mt2">
+    <div class="card"><div class="card-h"><h2>Meist benutzte Artikel (Top 10)</h2></div><div class="card-b">${st.topAus.length ? stBar(topAusRows, 'stk') : '<div class="empty sm">Noch keine Ausgaben erfasst. Die Auswertung entsteht automatisch aus den Ausgaben.</div>'}</div></div>
+    <div class="card"><div class="card-h"><h2>Top 10 bestellte Artikel</h2></div><div class="card-b">${st.topBest.length ? stBar(topBestRows, 'stk', null, 'bb') : '<div class="empty sm">Noch keine Bestellungen erfasst.</div>'}</div></div>
+  </div>
+  <div class="card mt2"><div class="card-h"><h2>Grössen der 10 beliebtesten Artikel</h2><div class="spacer"></div><div class="seg" data-act="st-basis">${[['ausgaben', 'Nach Ausgaben'], ['bestellt', 'Nach Bestellungen'], ['profile', 'Nach Mitarbeiterprofilen']].map(([v, l]) => `<button data-s="${v}" class="${st.groessenBasis === v ? 'on' : ''}">${l}</button>`).join('')}</div></div><div class="tbl-wrap">${gtHtml}</div>${gt.some(a => a.sonder) ? '<div class="small muted" style="padding:8px 16px;border-top:1px solid var(--line-soft)">* Durchschnitt aus regulären Konfektionsgrössen berechnet, damit einzelne Sondergrössen (z. B. 112/208) den Mittelwert nicht verzerren. Alle Grössen sind in der Verteilung sichtbar.</div>' : ''}</div>
+  <div class="grid cols2 mt2">
+    <div class="card"><div class="card-h"><h2>Jahresvergleich</h2><div class="spacer"></div><span class="small muted">Klick auf Jahr filtert die Ansicht</span></div><div class="tbl-wrap">${jahreRows.length ? `<table class="tbl"><thead><tr><th>Jahr</th><th class="num">Ausgaben</th><th class="num">Buchungen</th><th class="num">Bestellt</th><th class="num">Bestellungen</th></tr></thead><tbody>${jahreRows.map(j => `<tr class="${UI.statJahr === j.lbl ? '' : 'clickable'}" data-act="st-jahr-set" data-id="${j.lbl}"><td class="bold">${j.lbl}</td><td class="num">${j.stk} Stk</td><td class="num">${j.buch}</td><td class="num">${j.best} Stk</td><td class="num">${j.n}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Noch keine Ausgaben oder Bestellungen erfasst.</div>'}</div></div>
+    <div class="card"><div class="card-h"><h2>Auswertung nach Kategorie</h2></div><div class="tbl-wrap">${katHtml}</div></div>
+  </div>
+  <div class="grid cols2 mt2">
+    <div class="card"><div class="card-h"><h2>Top 10 Mitarbeiter (Ausgaben)</h2></div><div class="card-b">${maRows.length ? stBar(maRows, 'stk') : '<div class="empty sm">Noch keine Ausgaben erfasst.</div>'}</div></div>
+    <div class="card"><div class="card-h"><h2>Ausgaben pro Funktion</h2></div><div class="card-b">${fnHtml}</div></div>
+  </div>
+  <div class="grid cols2 mt2">
+    <div class="card"><div class="card-h"><h2>Grössenverteilung Mitarbeiter</h2></div><div class="card-b">${gvHtml}</div></div>
+    <div class="card"><div class="card-h"><h2>Lagerbestand ohne aktiven Bedarf</h2><div class="spacer"></div><span class="small muted">${st.ladenhueter.length} Positionen · ${k.ladenhueterStk} Stk</span></div><div class="card-b flush" style="max-height:320px;overflow:auto">${lhHtml}</div></div>
+  </div>
+  <p class="small muted mt1">${k.histImJ ? `Grössenwechsel ${esc(zrLbl === 'alle Jahre' ? 'gesamt' : zrLbl)}: ${k.histImJ} Änderungen · ` : ''}${lz ? `Letzte Ausgabe: ${fmtDate(lz.datum)} – ${esc(lz.name || '')}: ${esc((ARTIKEL(lz.aid) || {}).name || lz.aid)} ${esc(groessenText(lz.g, lz.l))} (${lz.menge} Stk)` : 'Noch keine Ausgaben verbucht.'}</p>
+  </div>`;
 }
 
 /* ---------- Mitarbeiter ---------- */
@@ -1979,22 +2025,30 @@ function parseCell(val, typ) {
 }
 function parseOriginalWorkbook(wb) {
   const out = [];
+  const normA = s => String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\r\n]+/g, ' ').replace(/[®´'`-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const artList = (S && S.artikel && S.artikel.length) ? S.artikel : ((START_DATA && START_DATA.artikel) || []);
+  const artByName = {}; artList.forEach(a => { artByName[normA(a.name)] = a; });
   wb.SheetNames.forEach(sn => {
     const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: true });
     const hi = rows.findIndex(r => r && r.includes('Abteilung'));
     if (hi < 0) return;
     const hdr = rows[hi]; const abIdx = hdr.indexOf('Abteilung');
     const artCols = [];
-    for (let i = abIdx + 1; i < hdr.length; i++) { if (hdr[i]) artCols.push({ i, art: START_DATA.artikel[i - abIdx - 1] }); }
+    for (let i = abIdx + 1; i < hdr.length; i++) {
+      if (!hdr[i]) continue;
+      const nm = normA(String(hdr[i]).split('\n')[0]);
+      const hit = artByName[nm] || artList.find(a => normA(a.name).startsWith(nm.slice(0, 18))) || artList[i - abIdx - 1];
+      if (hit) artCols.push({ i, art: hit });
+    }
     const komIdx = artCols.length ? artCols[artCols.length - 1].i + 1 : -1;
     for (let r = hi + 1; r < rows.length; r++) {
       const row = rows[r]; if (!row || row[abIdx] !== 'TIERPFLEGE' || !row[0]) continue;
       let name = String(row[0]).replace(/\s+/g, ' ').trim(); let fn = 'Tierpflege';
       if (/\(Elektrotechniker\)/i.test(name)) { fn = 'Elektrotechniker'; name = name.replace(/\(Elektrotechniker\)/i, '').trim(); }
       const [nn, ...vn] = name.split(' '); const groessen = {}; const bem = [];
-      artCols.forEach(({ i, art }) => { if (!art) return; const p = parseCell(row[i], art.typ); if (!p) return; if (!p.g) { bem.push((art.name + ': ' + p.v).replace(/: $/, '')); return; } groessen[art.id] = p; });
+      artCols.forEach(({ i, art }) => { if (!art) return; const p = parseCell(row[i], art.typ); if (!p) return; if (!p.g) { bem.push((art.name + ': ' + p.v).replace(/: $/, '')); return; } if (!hasLaenge(art)) { p.l = ''; if (art.typ === 'hoseS') { const num = String(row[i]).trim().replace(/^\([^)]*\)\s*/, '').match(/^\d+/); if (num) p.g = normSize(num[0]); p.v = ''; } } groessen[art.id] = p; });
       if (komIdx >= 0 && row[komIdx]) bem.push(String(row[komIdx]).trim());
-      if (fn === 'Elektrotechniker') { const eg = 'zu klären'; groessen['A-30'] = { g: eg, l: '', v: 'Elektrotechniker, E2 Schutz' }; }
+      if (fn === 'Elektrotechniker' && artList.some(a => a.id === 'A-30')) { groessen['A-30'] = { g: 'zu klären', l: '', v: 'Elektrotechniker, E2 Schutz' }; }
       out.push({ nachname: nn, vorname: vn.join(' '), funktion: fn, bemerkung: bem.join('; '), groessen });
     }
   });
@@ -2364,8 +2418,8 @@ function viewDaten() {
    <p class="mt0">Alle Daten dieses Tools liegen in <b>einer Excel-Datei</b>. Beim Öffnen wird sie automatisch neu eingelesen (wenn der Browser-Zugriff bestätigt ist), beim Speichern wird sie vollständig neu geschrieben.</p>
    <div class="info mb1">${fileHandle ? `Verbunden mit: <b>${esc(fileHandle.name)}</b>` : window.showOpenFilePicker ? 'Noch keine Datei verbunden. Bitte eine Datenbank öffnen oder speichern.' : 'Ihr Browser unterstützt kein direktes Speichern in eine Datei. Verwenden Sie „Excel herunterladen“ und legen Sie die Datei dann wieder über „Excel öffnen“ ab.'}</div>
    <div class="row"><button class="btn primary" data-act="db-open">${ic('open')} Datenbank öffnen (.xlsx)</button><button class="btn" data-act="db-reload">Neu einlesen</button><button class="btn" data-act="db-save">${ic('save')} Speichern <span class="kbd">Strg+S</span></button></div>
-   <div class="row mt1"><button class="btn" data-act="db-saveas">Speichern unter …</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue Datenbank (Startdaten)</button></div>
-   <div class="divider"></div><p class="small muted mt0">Die Excel-Datei enthält die Blätter: Mitarbeiter (Übersicht), Grössen (Detaildaten), Lager, Ausgaben, Bestellungen, Bestellpositionen, Grössenhistorie, Protokoll und Artikel (inkl. Mindestbestände). Jedes Blatt hat Formatierung, Filter und fixierte Kopfzeile.</p></div></div>
+   <div class="row mt1"><button class="btn" data-act="db-saveas">Speichern unter …</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue leere Datenbank</button></div>
+   <div class="divider"></div><p class="small muted mt0">Die Excel-Datei enthält die Blätter: Mitarbeiter (Übersicht), Grössen (Detaildaten), Lager, Ausgaben, Bestellungen, Bestellpositionen, Grössenhistorie, Protokoll, Artikel (inkl. Mindestbestände) und Statistik. Im Tool selbst sind weder Mitarbeiter- noch Artikeldaten gespeichert.</p></div></div>
   <div class="card"><div class="card-h"><h2>${ic('mail', 'width="17"')} E-Mail-Entwurf</h2></div><div class="card-b add-form">
    <p class="mt0 small muted">Bestellungen und Ausgabelisten werden als .eml-Datei mit PDF-Anhang geöffnet (in Outlook als Mail-Entwurf). Kein direkter Mailversand.</p>
    <div class="field"><label>Empfänger E-Mail</label><input type="email" id="oEmp" value="${esc(o.empfaenger || '')}" placeholder="z. B. bestellung@lieferant.ch"></div>
@@ -2375,7 +2429,7 @@ function viewDaten() {
   </div>
   <div class="grid cols2 mt2">
   <div class="card"><div class="card-h"><h2>${ic('upload', 'width="17"')} Mitarbeiterliste importieren</h2></div><div class="card-b"><p class="mt0">Importiert die Mitarbeiter der Abteilung TIERPFLEGE aus der Grössenliste (Excel, Blatt „Zolli“ oder „Restaurant“). Die Grössen werden automatisch bereinigt; eine Vorschau zeigt das Ergebnis vor der Übernahme.</p><button class="btn" data-act="ma-import">${ic('upload')} Liste auswählen …</button></div></div>
-  <div class="card"><div class="card-h"><h2>${ic('alert', 'width="17"')} Daten</h2></div><div class="card-b"><p class="mt0">${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.bestellungen.length} ${S.bestellungen.length===1?'Bestellung':'Bestellungen'}, ${S.ausgaben.length} ${S.ausgaben.length===1?'Ausgabe':'Ausgaben'}.</p><div class="row"><button class="btn danger" data-act="db-reset">Auf Startdaten zurücksetzen</button><button class="btn danger" data-act="db-wipe">Alles löschen</button></div></div></div>
+  <div class="card"><div class="card-h"><h2>${ic('alert', 'width="17"')} Daten</h2></div><div class="card-b"><p class="mt0">${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.bestellungen.length} ${S.bestellungen.length===1?'Bestellung':'Bestellungen'}, ${S.ausgaben.length} ${S.ausgaben.length===1?'Ausgabe':'Ausgaben'}.</p><div class="row"><button class="btn danger" data-act="db-reset">Datenbank leeren</button><button class="btn danger" data-act="db-wipe">Alles löschen</button></div></div></div>
   <div class="card" id="updCard"><div class="card-h"><h2>${ic('refresh', 'width="17"')} Programm-Update</h2></div><div class="card-b"><p class="mt0">Installierte Version <b>${APP_VERSION}</b> vom ${fmtDate(APP_DATUM)}. Das Tool prüft auf GitHub, ob eine neuere Version bereitsteht. Beim Update bleiben alle Daten erhalten (Excel-Datei und Browser-Speicher).</p><label class="check"><input type="checkbox" id="updAuto" data-act="upd-auto" ${UPDATER.autoEnabled() ? 'checked' : ''}> Beim Start automatisch nach Updates suchen</label><div class="row mt1"><button class="btn primary" data-act="upd-check">${ic('refresh')} Nach Update suchen</button><span id="updStatus" class="hint"></span></div></div></div>
   <div class="card"><div class="card-h"><h2>${ic('users', 'width="17"')} Mitarbeitergrössen zurücksetzen</h2></div><div class="card-b"><p class="mt0">Entfernt die hinterlegten Grössen bei allen Mitarbeitern. Damit werden Bedarf und Fehlmengen auf 0 gesetzt. Mitarbeiter, Lager und Bestellungen bleiben erhalten.</p><button class="btn danger" data-act="gr-reset">Alle Grössen auf 0 setzen</button></div></div>
   </div></div>`;
@@ -2437,6 +2491,7 @@ function viewHilfe() {
   <h3>Bestellung</h3><p>Mitarbeiter und Artikel wählen – Grösse und Länge werden aus dem Profil vorbelegt. Das Tool zeigt live, wie viele Stück aus dem Lager kommen und wie viele bestellt werden müssen. Beim Abschliessen wird der Lagerbestand reduziert, die Ausgabe beim Mitarbeiter eingetragen und eine Bestellnummer (AK-Jahr-Nummer) vergeben.</p>
   <h3>PDF und E-Mail</h3><ul><li><b>Bestellung (PDF)</b>: Liste der zu bestellenden Artikel für den Lieferanten.</li><li><b>Ausgabeliste (PDF)</b>: pro Mitarbeiter mit Unterschriftsfeld.</li><li><b>Mail</b>: öffnet eine .eml-Datei mit PDF-Anhang im Standard-Mailprogramm (Outlook). Die Mail wird nicht automatisch versendet.</li></ul>
   <h3>Lieferungen</h3><p>Wenn die Ware eintrifft: Bestellung öffnen → „Lieferung erfassen“. Mengen werden ins Lager gebucht – oder mit „Direkt ausgeben“ sofort beim Mitarbeiter eingetragen. Teillieferungen sind möglich.</p>
+  <h3>Statistik</h3><p>Unter „Statistik“ sehen Sie die meist benutzten Artikel, die Top 10 bestellten Artikel, Durchschnittsgrössen und Grössenverteilungen der 10 beliebtesten Artikel, Monats-, Quartals- und Jahresvergleiche sowie Kategorien, Lagerquote und Lagerbestände ohne aktuellen Mitarbeiter-Bedarf. Alle Werte werden laufend aus Ihrer Excel-Datei berechnet und beim Speichern zusätzlich als Blatt „Statistik“ in die Excel geschrieben. Im Tool selbst sind keinerlei Personen- oder Artikeldaten gespeichert.</p>
   <h3>Updates</h3><p>Das Tool wird über GitHub verteilt. Unter „Daten & Excel → Programm-Update“ oder über „Update prüfen“ in der Seitenleiste sucht das Tool nach einer neuen Version (Internet erforderlich). Ist eine neue Version verfügbar, zeigt es die Änderungen an und installiert sie auf Knopfdruck. Die installierte Version wird laufend ausgetauscht, Sie müssen nie eine Datei ersetzen. Ihre Daten bleiben dabei erhalten. Standardmässig sucht das Tool beim Start einmal pro Tag im Hintergrund nach Updates; das lässt sich abschalten.</p>
   <h3>Sicherheit</h3><p>Erstellen Sie regelmässig eine Sicherung mit „Excel herunterladen“. Beim Import einer Datenbank werden alle Blätter validiert; ungültige Dateien werden abgelehnt.</p>
   </div></div></div>`;
@@ -2487,6 +2542,8 @@ document.addEventListener('click', async e => {
   if (e.target.closest('a[data-act="best-open"]')) e.stopPropagation();
   switch (act) {
     case 'modal-close': closeModal(); return;
+    case 'st-jahr-set': UI.statJahr = String(id); render(); return;
+    case 'st-basis': if (e.target.dataset.s) { UI.statBasis = e.target.dataset.s; render(); } return;
     case 'nav': closeModal(); go(v); return;
     case 'welcome-new': S = freshStartState(); persistLocal(); await idbSet('file', null); fileHandle = null; go('daten'); toast('Neue Datenbank angelegt – bitte „Speichern unter …“ wählen'); return;
     case 'welcome-open': pickOpen(); return;
@@ -2546,8 +2603,8 @@ document.addEventListener('click', async e => {
     case 'db-save': saveDatabase(); return;
     case 'db-saveas': saveAs(); return;
     case 'db-download': { const buf = await exportWorkbookWithOrg(S); downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank_' + today() + '.xlsx'); toast('Excel-Datei heruntergeladen'); return; }
-    case 'db-new': if (await confirmDialog('Neue Datenbank', 'Die aktuelle Datensicherung im Browser wird durch die Startdaten ersetzt. Eine bereits gespeicherte Excel-Datei bleibt unverändert. Fortfahren?', 'Erstellen')) { S = freshStartState(); fileHandle = null; await idbSet('file', null); commit(); go('daten'); } return;
-    case 'db-reset': if (await confirm2('Auf Startdaten zurücksetzen?', `<p>Wenn Sie jetzt zurücksetzen, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> alle ${S.mitarbeiter.length} Mitarbeiter mit ihren Grössen, ${S.lager.length} Lagerpositionen (${S.lager.reduce((a, l) => a + (l.bestand || 0), 0)} Stk), ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, ${S.groessenhistorie.length} Einträge Grössenhistorie und das Protokoll.</li><li><b>Neu geladen:</b> die ${START_DATA.artikel.length} Standardartikel (selbst angelegte Artikel gehen verloren), Lager alles 0 Stk, die Startliste Tierpflege mit ${START_DATA.mitarbeiter.length} Mitarbeitern (ohne Grössen) sowie die Standard-Texte für Betreff, Mail und Empfänger.</li><li><b>Nicht betroffen:</b> Ihre Excel-Datei auf dem PC bleibt unverändert, bis Sie „Speichern“ wählen – dann wird sie überschrieben.</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Alle aktuellen Daten werden endgültig durch die Startdaten ersetzt.</b></p><p>Ohne vorherige Excel-Sicherung können Mitarbeiter, Grössen und Bestellungen nicht wiederhergestellt werden.</p>`, 'Ja, auf Startdaten zurücksetzen')) { S = freshStartState(); commit('Auf Startdaten zurückgesetzt'); render(); toast('Auf Startdaten zurückgesetzt'); } return;
+    case 'db-new': if (await confirmDialog('Neue leere Datenbank', 'Die aktuelle Datensicherung im Browser wird durch eine leere Datenbank (0 Mitarbeiter, 0 Artikel) ersetzt. Eine bereits gespeicherte Excel-Datei bleibt unverändert. Fortfahren?', 'Erstellen')) { S = freshStartState(); fileHandle = null; await idbSet('file', null); commit(); go('daten'); } return;
+    case 'db-reset': if (await confirm2('Datenbank leeren?', `<p>Wenn Sie jetzt fortfahren, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> alle ${S.mitarbeiter.length} Mitarbeiter mit ihren Grössen, alle ${S.artikel.length} Artikel, ${S.lager.length} Lagerpositionen (${S.lager.reduce((a, l) => a + (l.bestand || 0), 0)} Stk), ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, ${S.groessenhistorie.length} Einträge Grössenhistorie und das Protokoll.</li><li><b>Ergebnis:</b> eine leere Datenbank (0 Mitarbeiter, 0 Artikel), da im Tool selbst keine Daten hinterlegt sind.</li><li><b>Nicht betroffen:</b> Ihre Excel-Datei auf dem PC bleibt unverändert, bis Sie „Speichern“ wählen – dann wird sie überschrieben.</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Alle aktuellen Daten im Browser werden endgültig geleert.</b></p><p>Ohne vorherige Excel-Sicherung können Mitarbeiter, Artikel, Grössen und Bestellungen nicht wiederhergestellt werden.</p>`, 'Ja, Datenbank leeren')) { S = freshStartState(); commit('Datenbank geleert'); render(); toast('Datenbank geleert'); } return;
     case 'upd-check': await runUpdCheck(true); return;
     case 'upd-install': await updInstall(); return;
     case 'db-wipe': if (await confirm2('Alles löschen?', `<p>Wenn Sie jetzt fortfahren, passiert Folgendes:</p><ul class="folgen"><li><b>Gelöscht:</b> sämtliche Daten im Browser – ${S.mitarbeiter.length} Mitarbeiter, ${S.artikel.length} Artikel, ${S.lager.length} Lagerpositionen, ${S.ausgaben.length} Ausgaben, ${S.bestellungen.length} Bestellungen, Historie und Protokoll.</li><li><b>Getrennt:</b> die Verbindung zur Excel-Datei. Die Excel-Datei selbst bleibt auf dem PC erhalten und kann später wieder geöffnet werden.</li><li><b>Danach:</b> Das Tool zeigt wieder den Startbildschirm („Neue Datenbank“ oder „Bestehende Excel öffnen“).</li></ul>`, 'Weiter', 'Letzte Bestätigung', `<p><b>Die Daten im Browser werden jetzt endgültig gelöscht.</b></p><p>Ohne die Excel-Datei sind sie nicht wiederherstellbar.</p>`, 'Ja, alles löschen')) { localStorage.removeItem(LS_KEY); fileHandle = null; await idbSet('file', null); S = null; render(); } return;
@@ -2569,6 +2626,7 @@ document.addEventListener('change', e => {
   if (t.dataset.act === 'upd-auto') { UPDATER.setAuto(t.checked); toast(t.checked ? 'Automatische Update-Suche aktiviert' : 'Automatische Update-Suche deaktiviert'); return; }
   if (t.classList && t.classList.contains('md-l')) { const tr = t.closest('tr'); const inp = $('.md-n', tr); inp.value = mindestGet(ARTIKEL(modalEl._aid), tr.dataset.g, t.value) || ''; return; }
   if (t.id === 'maFn') { UI.maFn = t.value; render(); return; }
+  if (t.dataset.act === 'st-jahr') { UI.statJahr = t.value; render(); return; }
   if (t.id === 'lagKat') { UI.lagKat = t.value; render(); return; }
   if (t.id === 'lagWarn') { UI.lagWarnOnly = t.checked; render(); return; }
   if (t.dataset.act === 'add-l' || t.dataset.act === 'add-g') { if (t.id === 'addG') UI.addG = t.value; if (t.id === 'addL') UI.addL = t.value; }
@@ -2662,6 +2720,18 @@ try{Object.defineProperty(window,"idbSet",{get:()=>idbSet,configurable:true,enum
 try{Object.defineProperty(window,"XL_STYLE",{get:()=>XL_STYLE,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"XL_BORDER",{get:()=>XL_BORDER,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"sheetFromRows",{get:()=>sheetFromRows,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"ST_RANG",{get:()=>ST_RANG,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"ST_RANG_LBL",{get:()=>ST_RANG_LBL,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"ST_MONAT",{get:()=>ST_MONAT,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"ST_QUART",{get:()=>ST_QUART,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"stJahrM",{get:()=>stJahrM,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"stRang",{get:()=>stRang,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"stGueltigBest",{get:()=>stGueltigBest,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"stPosDatum",{get:()=>stPosDatum,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"stJahre",{get:()=>stJahre,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"stGroessen",{get:()=>stGroessen,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"statistikData",{get:()=>statistikData,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"statistikBlatt",{get:()=>statistikBlatt,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"exportWorkbook",{get:()=>exportWorkbook,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"cellVal",{get:()=>cellVal,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"readSheet",{get:()=>readSheet,configurable:true,enumerable:false});}catch(e){}
@@ -2706,6 +2776,8 @@ try{Object.defineProperty(window,"lastRenderKey",{get:()=>lastRenderKey,set:v=>{
 try{Object.defineProperty(window,"render",{get:()=>render,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"welcomeHtml",{get:()=>welcomeHtml,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"viewDashboard",{get:()=>viewDashboard,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"stBar",{get:()=>stBar,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"viewStatistik",{get:()=>viewStatistik,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"maRows",{get:()=>maRows,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"viewMitarbeiter",{get:()=>viewMitarbeiter,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"viewMaDetail",{get:()=>viewMaDetail,configurable:true,enumerable:false});}catch(e){}

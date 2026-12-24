@@ -1,3 +1,9 @@
+## 1.0.9
+- Neu: Menü «Statistik» mit Zeitraum-Filter (Jahr oder alle Jahre).
+- Meist benutzte Artikel (Top 10 nach Ausgaben), Top 10 bestellte Artikel, Durchschnittsgrösse und häufigste Grösse der 10 beliebtesten Artikel inkl. Grössenverteilung (umschaltbar nach Ausgaben, Bestellungen oder Mitarbeiterprofilen).
+- Monats-, Quartals-/Saison- und Jahresvergleich, Auswertung nach Kategorie, Lagerquote, Lagerbestand ohne aktuellen Mitarbeiter-Bedarf, Ausgaben pro Funktion und Top 10 Mitarbeiter, Grössenverteilung aller aktiven Mitarbeiter.
+- Datenschutz: Im Tool selbst sind neu gar keine Daten mehr hinterlegt – weder Personen- noch Artikeldaten. Alles liegt ausschliesslich in der Excel-Datenbank; beim Speichern wird das Blatt «Statistik» neu berechnet und mitgespeichert.
+
 ## 1.0.8
 - Artikel: Bei der Umstellung der Stretchhose auf «ohne Länge» bleibt die eigene Grössenliste erhalten. Die Startliste enthält zusätzlich die Grössen 120, 160 und 208.
 
