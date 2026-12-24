@@ -70,47 +70,51 @@ async def main():
         print('1 echt:', t, errs)
         await pg.evaluate("()=>{S.mitarbeiter.push({id:'M-TEST',nachname:'Test',vorname:'Update',status:'aktiv',groessen:{}});persistLocal();}")
         await b.close()
-        # 2) Zwei Updates hintereinander 1.0.13 -> 1.0.15 -> 1.0.16
+        # 2) Zwei Updates hintereinander 1.0.13 -> 1.0.16 -> 1.0.17
         m = Mock()
-        h1 = build('1.0.15'); m.html, m.json = h1, vjson('1.0.15', h1)
+        h1 = build('1.0.16'); m.html, m.json = h1, vjson('1.0.16', h1)
         b, pg, errs = await open_app(p, ORIG, m)
         await pg.evaluate("()=>{S.mitarbeiter.push({id:'M-TEST',nachname:'Test',vorname:'Update',status:'aktiv',groessen:{}});persistLocal();}")
         await check(pg)
         res['2 dialog'] = await pg.locator('.modal-h h3').all_inner_texts()
-        await pg.click('[data-act=upd-install]'); await wait_ver(pg, '1.0.15')
+        await pg.click('[data-act=upd-install]'); await wait_ver(pg, '1.0.16')
         v1 = await pg.evaluate('APP_VERSION'); e1 = list(errs)
         res['2 start sofort'] = await pg.evaluate("()=>localStorage.getItem('zb_akl_updtry')===null")
-        h2 = build('1.0.16'); m.html, m.json = h2, vjson('1.0.16', h2)
-        await check(pg); await pg.click('[data-act=upd-install]'); await wait_ver(pg, '1.0.16')
+        await pg.wait_for_timeout(31000)
+        box1 = await pg.locator('#updFail').count()
+        res['2 keine falsche meldung nach 30 s'] = box1 == 0
+        print('2 nach 30 s: Fail-Box', box1, errs)
+        h2 = build('1.0.17'); m.html, m.json = h2, vjson('1.0.17', h2)
+        await check(pg); await pg.click('[data-act=upd-install]'); await wait_ver(pg, '1.0.17')
         v2 = await pg.evaluate('APP_VERSION')
         ma = await pg.evaluate("()=>S.mitarbeiter.some(m=>m.id==='M-TEST')")
         await clear_toasts(pg); await check(pg)
         t2 = await toasts(pg)
         box2 = await pg.locator('#updFail').count()
-        res['2 zwei updates'] = (v1 == '1.0.15' and v2 == '1.0.16' and ma and not e1 and not errs and len(t2) == 1 and 'neuste' in t2[0] and box2 == 0)
+        res['2 zwei updates'] = (v1 == '1.0.16' and v2 == '1.0.17' and ma and not e1 and not errs and len(t2) == 1 and 'neuste' in t2[0] and box2 == 0)
         print('2:', v1, v2, 'Mitarbeiter:', ma, 'Fehler:', e1 + errs, 'Toasts nach Klick:', t2)
         await pg.screenshot(path=str(D / 'testout' / 'upd_neu.png'))
         await b.close()
         # 3) Falsche Prüfsumme -> nicht installiert
-        jb = json.loads(m.json); jb['version'] = '1.0.17'; jb['sha256'] = '0' * 64
+        jb = json.loads(m.json); jb['version'] = '1.0.18'; jb['sha256'] = '0' * 64
         b, pg, errs = await open_app(p, h2, m); m.html, m.json = h1, json.dumps(jb)
         await check(pg); await clear_toasts(pg); await pg.click('[data-act=upd-install]')
         for _ in range(40):
             await pg.wait_for_timeout(500)
             if any('Prüfsumme' in x for x in await toasts(pg)): break
         t3 = await toasts(pg); v3 = await pg.evaluate('APP_VERSION')
-        res['3 pruefsumme'] = v3 == '1.0.16' and any('Prüfsumme' in x for x in t3)
+        res['3 pruefsumme'] = v3 == '1.0.17' and any('Prüfsumme' in x for x in t3)
         print('3:', v3, t3)
         await b.close()
         # 4) Version startet nicht -> Fehlerbox -> Wiederherstellen
-        h4 = build('1.0.18', fehler_in_core=True)
-        b, pg, errs = await open_app(p, h2, m); m.html, m.json = h4, vjson('1.0.18', h4)
+        h4 = build('1.0.19', fehler_in_core=True)
+        b, pg, errs = await open_app(p, h2, m); m.html, m.json = h4, vjson('1.0.19', h4)
         await check(pg); await pg.click('[data-act=upd-install]'); await pg.wait_for_timeout(6000)
         box = await pg.locator('#updFail').count()
         await pg.screenshot(path=str(D / 'testout' / 'upd_fail.png'))
-        await pg.click('#updFail button'); await wait_ver(pg, '1.0.16', 15)
+        await pg.click('#updFail button'); await wait_ver(pg, '1.0.17', 15)
         v4 = await pg.evaluate('typeof APP_VERSION!=="undefined"?APP_VERSION:"?"')
-        res['4 wiederherstellen'] = box == 1 and v4 == '1.0.16'
+        res['4 wiederherstellen'] = box == 1 and v4 == '1.0.17'
         print('4:', 'Fehlerbox', box, 'wiederhergestellt', v4, 'Fehlerbox danach', await pg.locator('#updFail').count())
         await b.close()
     (D / 'dist' / 'Arbeitskleider-Tool.html').write_text(ORIG, encoding='utf-8')

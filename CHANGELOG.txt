@@ -1,3 +1,7 @@
+## 1.0.15
+- Startkontrolle nach einem Update vollständig korrigiert: Auch die Vorgängerversion konnte nach dem Update nach 30 Sekunden die Meldung «Die neue Version hat ein Problem gemeldet» einblenden. Diese wird jetzt von der laufenden Version zurückgenommen, sobald die Oberfläche gestartet ist. Mit Version 1.0.14 oder neuer auf dem PC erscheint sie von Anfang an nicht mehr.
+- Schlägt eine neue Version beim Start tatsächlich fehl, erscheint die Meldung weiterhin mit Knopf «Vorherige Version wiederherstellen».
+
 ## 1.0.14
 - Fehler behoben: Nach einem Update erschien nach etwa 30 Sekunden fälschlich die Meldung «Die neue Version hat ein Problem gemeldet». Die neue Version läuft dabei bereits normal; es ging nur um eine interne Kontrolle beim Start.
 - Die Startkontrolle nach einem Update ist jetzt Teil der laufenden Version selbst. Schlägt eine neue Version beim Start wirklich fehl, erscheint die Meldung weiterhin mit Knopf «Vorherige Version wiederherstellen».

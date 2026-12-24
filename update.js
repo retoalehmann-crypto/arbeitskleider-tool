@@ -235,26 +235,34 @@
     /* von der App nach erfolgreichem Start aufgerufen */
     /* verzögert ausführen: init() läuft noch innerhalb der IIFE, in der APP_VERSION nur lokal bekannt ist;
        so wird der Start nicht durch die Komprimierung gebremst und das fertig aufgebaute Dokument gesichert */
-    ok() { const ver = window.__UPDATING || ''; if (updTrying()) { try { localStorage.removeItem(K_TRY); } catch (e) { } } setTimeout(() => { try { persistInstalled(ver); } catch (e) { window.__zbInstErr = String(e && (e.stack || e.message || e)); } }, 150); },
+    ok() { window.__zbUpdAppOk = 1; const ver = window.__UPDATING || ''; if (updTrying()) { try { localStorage.removeItem(K_TRY); } catch (e) { } } setTimeout(() => { try { persistInstalled(ver); } catch (e) { window.__zbInstErr = String(e && (e.stack || e.message || e)); } }, 150); },
     trying: updTrying
   };
 
   /* Feste Referenz für die App: ältere Programmdateien überschreiben sonst beim Start ihr UPDATER-Objekt. */
   window.__zbUpdOk = window.UPDATER.ok;
 
-  /* Nach einem Update läuft im selben Fenster noch die 30-s-Startkontrolle der Vorgängerversion. Sie kennt nur
-     das frühere UPDATER-Objekt; der Start wird aber über __zbUpdOk gemeldet. Deshalb würde sie nach 30 s
-     fälschlich «nicht gestartet» melden. Hier: alte Kontrolle entfernen und eine eigene einrichten. */
+  /* Nach einem Update läuft im selben Fenster weiterhin die 30-s-Startkontrolle der Vorgängerversion
+     (der Browser führt den Rest der älteren Programmdatei nach dem Ersetzen zu Ende aus). Sie kennt nur
+     das frühere UPDATER-Objekt und würde deshalb nach 30 s fälschlich «nicht gestartet» melden, obwohl
+     diese Version läuft. Deshalb: eigene Kontrolle einrichten und eine solche falsche Meldung nach
+     30 s wieder zurücknehmen, sobald die App sich gemeldet hat (ok()). Ältere Programmdateien, die bereits
+     __zbUpdAppOk prüfen, zeigen die Meldung von Anfang an nicht mehr. */
   if (updTrying()) {
-    try { if (window.__zbUpdPurge) window.__zbUpdPurge(); } catch (e) { }
     let nok = false;
-    window.addEventListener('error', e => { if (!nok) failBox(e.message); }, true);
-    window.addEventListener('unhandledrejection', e => { if (!nok) failBox(e.reason && (e.reason.message || e.reason)); });
-    const nft = setTimeout(() => { if (!nok) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 30000);
     const nOrigOk = window.UPDATER.ok;
     const nOk = () => { nok = true; try { clearTimeout(nft); } catch (e) { } const b = document.getElementById('updFail'); if (b) b.remove(); nOrigOk(); };
+    const nft = setTimeout(() => { if (!nok) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 30000);
+    window.addEventListener('error', e => { if (!nok) failBox(e.message); }, true);
+    window.addEventListener('unhandledrejection', e => { if (!nok) failBox(e.reason && (e.reason.message || e.reason)); });
     window.UPDATER.ok = nOk; window.__zbUpdOk = nOk;
+    setTimeout(() => {
+      if (!nok) return;                       // App läuft -> eine Meldung «nicht gestartet» der Vorgängerversion zurücknehmen
+      const b = document.getElementById('updFail');
+      if (b && /nicht gestartet/.test(b.textContent || '') && !/fehlerhaft|Syntaxfehler|Error|ReferenceError|TypeError/i.test(b.textContent || '')) b.remove();
+    }, 30500);
   }
+
 
   /* Wurden wir aus einer gespeicherten Kopie gestartet, läuft im selben Kontext noch der Rest des älteren
      Bootloaders weiter. Ältere Programmdateien (vor 1.0.10) setzen danach ihr eigenes UPDATER-Objekt und
@@ -272,10 +280,10 @@
 
   if (updTrying()) {
     let oks = false, ftimer = 0;
-    window.addEventListener('error', e => { if (!oks) failBox(e.message); }, true);
-    window.addEventListener('unhandledrejection', e => { if (!oks) failBox(e.reason && (e.reason.message || e.reason)); });
+    window.addEventListener('error', e => { if (!oks && !window.__zbUpdAppOk) failBox(e.message); }, true);
+    window.addEventListener('unhandledrejection', e => { if (!oks && !window.__zbUpdAppOk) failBox(e.reason && (e.reason.message || e.reason)); });
     /* Erkannt wird nur, ob die Programme selbst starten – nicht, wie lange das Laden der Excel-Datei dauert. */
-    ftimer = setTimeout(() => { if (!oks) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 30000);
+    ftimer = setTimeout(() => { if (!oks && !window.__zbUpdAppOk) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 30000);
     const origOk = window.UPDATER.ok;
     window.UPDATER.ok = () => {
       oks = true; try { clearTimeout(ftimer); } catch (e) { }
