@@ -2,7 +2,7 @@
   "version": "1.0.11",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "dc6e909a4f3d33be38fe71cae442d76069b507e39f3c5fb5372fa3baa61393c7",
+  "sha256": "4766800f3e36a08ed7993ff653ced63fc369380f4188376b60996f03950c2563",
   "notizen": [
     "Update bleibt jetzt auch dann erhalten, wenn die Programmdatei auf dem PC noch eine ältere Version ist (z. B. die Verknüpfung auf dem Desktop): Die installierte Version wird zusätzlich so gespeichert, dass auch ältere Programmdateien sie beim Start automatisch laden.",
     "Ersetzt man die Programmdatei später mit einer gleich neuen oder neueren Version, gewinnt die Datei; die gespeicherte Kopie wird entfernt.",

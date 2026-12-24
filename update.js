@@ -239,6 +239,9 @@
     trying: updTrying
   };
 
+  /* Feste Referenz für die App: ältere Programmdateien überschreiben sonst beim Start ihr UPDATER-Objekt. */
+  window.__zbUpdOk = window.UPDATER.ok;
+
   /* Wurden wir aus einer gespeicherten Kopie gestartet, läuft im selben Kontext noch der Rest des älteren
      Bootloaders weiter. Ältere Programmdateien (vor 1.0.10) setzen danach ihr eigenes UPDATER-Objekt und
      würden damit dieses Modul überschreiben. Deshalb das eigene Objekt kurz wiederherstellen und die

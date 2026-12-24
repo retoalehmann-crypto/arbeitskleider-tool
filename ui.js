@@ -1002,7 +1002,7 @@ document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.ke
 
 /* ---------- Start ---------- */
 (async function init() {
-  try { UPDATER.ok(); } catch (e) { } // Programme sind gestartet – vor dem Einlesen der Excel-Datei melden
+  try { (window.__zbUpdOk || UPDATER.ok)(); } catch (e) { } // Programme sind gestartet – vor dem Einlesen der Excel-Datei melden
   S = loadLocal();
   if (window.showOpenFilePicker) {
     const h = await idbGet('file');
