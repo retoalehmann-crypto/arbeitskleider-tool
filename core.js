@@ -2,8 +2,27 @@
 'use strict';
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
-const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.12', APP_DATUM = '2026-12-24';
+const APP_NAME = 'Arbeitskleider Zoo Basel';
+/* Bereiche: Werkzeuge und Lager gemeinsam, Mitarbeiter und Bestellungen getrennt */
+const BEREICHE = [{ id: 'tp', name: 'Tierpflege & Handwerk', kurz: 'Tierpflege' }, { id: 'vw', name: 'Verwaltung & Shop', kurz: 'Verwaltung' }];
+const BEREICH_IDS = BEREICHE.map(b => b.id);
+const DEFAULT_BEREICH_REGELN = [['Tierpflege', 'tp'], ['Elektrotechniker', 'tp'], ['Elektroniker', 'tp'], ['Handwerk', 'tp'], ['Verwaltung', 'vw'], ['Shop', 'vw'], ['Kasse', 'vw']].map(([funktion, bereich]) => ({ funktion, bereich }));
+function bereichOk(id) { return BEREICH_IDS.includes(String(id)) ? String(id) : 'tp'; }
+function bereich(id) { return BEREICHE.find(b => b.id === bereichOk(id)); }
+function bereichName(id) { return bereich(id).name; }
+function bereichKurz(id) { return bereich(id).kurz; }
+function bereichAusText(t) { /* Name, Kurzname oder Kürzel aus der Excel -> Bereichs-ID (oder '') */
+  const x = String(t || '').trim().toLowerCase(); if (!x) return '';
+  const b = BEREICHE.find(b => b.name.toLowerCase() === x || b.kurz.toLowerCase() === x || b.id === x);
+  return b ? b.id : '';
+}
+function bereichRegeln(st) { const r = st && st.meta && st.meta.bereichRegeln; return (Array.isArray(r) && r.length) ? r : DEFAULT_BEREICH_REGELN; }
+function bereichAusFunktion(st, fn) { /* Funktion -> Bereich gemäss Zuordnung; unbekannte Funktionen gehören zum Pool (Tierpflege) */
+  const f = String(fn || '').trim().toLowerCase();
+  const r = bereichRegeln(st || S).find(r => r.funktion.toLowerCase() === f);
+  return r ? bereichOk(r.bereich) : 'tp';
+}
+const APP_VERSION = '1.0.13', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -57,12 +76,18 @@ function lagerSet(aid, g, l, bestand, mindest) {
   if (mindest !== undefined) i.mindest = Math.max(0, Number(mindest) || 0);
   return i;
 }
-function bedarfMap() { // aid|g|l -> Anzahl aktive MA
+function bedarfMap(bid) { // aid|g|l -> Anzahl aktive MA (optional nur eines Bereichs)
   const map = {};
-  S.mitarbeiter.filter(m => m.status === 'aktiv').forEach(m => Object.entries(m.groessen || {}).forEach(([aid, v]) => { if (!v || !v.g) return; const k = lagerKey(aid, v.g, v.l); map[k] = (map[k] || 0) + 1; }));
+  S.mitarbeiter.filter(m => m.status === 'aktiv' && (!bid || bereichOk(m.bereich) === bid)).forEach(m => Object.entries(m.groessen || {}).forEach(([aid, v]) => { if (!v || !v.g) return; const k = lagerKey(aid, v.g, v.l); map[k] = (map[k] || 0) + 1; }));
   return map;
 }
 
+function bedarfProBereich(aid, g, l) { /* Bedarf je Bereich für eine Variante */
+  const k = lagerKey(aid, g, l); const out = {};
+  BEREICHE.forEach(b => out[b.id] = 0);
+  S.mitarbeiter.filter(m => m.status === 'aktiv').forEach(m => { const v = m.groessen && m.groessen[aid]; if (v && v.g && lagerKey(aid, v.g, v.l) === k) out[bereichOk(m.bereich)]++; });
+  return out;
+}
 /* Mindestbestand pro Artikel und Grösse: a.mindest = { "M|": 1, "48|Kurz": 2 } */
 const LAGER_MID = 'LAGER';
 function mindestKey(g, l) { return g + '|' + (l || ''); }
@@ -102,10 +127,11 @@ function lagerVarianten(a, bd) {
   S.lager.filter(l => l.aid === a.id && (l.bestand || 0) > 0).forEach(l => push(l.g, l.l));
   return out.sort((x, y) => variantCmp(a, x, y));
 }
-function createLagerBestellung(rows, notiz) {
+function createLagerBestellung(rows, notiz, bid) {
   const nr = nextBestellNr(); const datum = today();
-  rows.forEach(p => S.positionen.push({ nr, datum, mid: LAGER_MID, name: 'Lagerbestand', aid: p.aid, g: p.g, l: p.l || '', menge: p.menge, ausLager: 0, bestellt: p.menge, geliefert: 0, ausgabeAm: '', vermerk: p.vermerk || '' }));
-  S.bestellungen.push({ nr, datum, status: 'offen', lager: true, notiz: notiz || 'Lagerbestellung (Mindestbestand)', geliefertAm: '' });
+  const b0 = bereichOk(bid);
+  rows.forEach(p => S.positionen.push({ nr, datum, bereich: b0, mid: LAGER_MID, name: 'Lagerbestand', aid: p.aid, g: p.g, l: p.l || '', menge: p.menge, ausLager: 0, bestellt: p.menge, geliefert: 0, ausgabeAm: '', vermerk: p.vermerk || '' }));
+  S.bestellungen.push({ nr, datum, bereich: b0, status: 'offen', lager: true, notiz: notiz || 'Lagerbestellung (Mindestbestand)', geliefertAm: '' });
   commit('Lagerbestellung erstellt', nr + ': ' + rows.length + ' Positionen, ' + rows.reduce((s, p) => s + p.menge, 0) + ' Stk' + (notiz ? ' – ' + notiz : ''));
   return nr;
 }
@@ -124,7 +150,7 @@ let dirHandle = null; // Ordner, in dem das Tool liegt (Tool und Excel immer im 
 let dbName = 'Arbeitskleider-Datenbank.xlsx'; // fester Dateiname im Tool-Ordner
 let ordnerWartet = false; // Ordner bekannt, Zugriff muss noch bestätigt werden
 
-function emptyState() { return { meta: { version: DB_VERSION, created: nowIso(), geloescht: [], org: { firma: 'Zoo Basel', bereich: 'Tierpflege', empfaenger: '', betreff: 'Bestellung Arbeitskleidung Tierpflege Nr. {nr}', mailtext: 'Guten Tag\n\nIm Anhang erhalten Sie unsere Bestellung Arbeitskleidung Nr. {nr} vom {datum}.\n\nFreundliche Grüsse\nZoo Basel – Tierpflege' } }, artikel: [], mitarbeiter: [], lager: [], ausgaben: [], bestellungen: [], positionen: [], groessenhistorie: [], protokoll: [], zaehler: { mitarbeiter: 0, bestellung: 0 } }; }
+function emptyState() { return { meta: { version: DB_VERSION, created: nowIso(), geloescht: [], org: { firma: 'Zoo Basel', empfaenger: '', betreff: 'Bestellung Arbeitskleidung {bereich} Nr. {nr}', mailtext: 'Guten Tag\n\nIm Anhang erhalten Sie unsere Bestellung Arbeitskleidung Nr. {nr} vom {datum}.\n\nFreundliche Grüsse\nZoo Basel – Arbeitskleider' } }, artikel: [], mitarbeiter: [], lager: [], ausgaben: [], bestellungen: [], positionen: [], groessenhistorie: [], protokoll: [], zaehler: { mitarbeiter: 0, bestellung: 0 } }; }
 function migrate(s) {
   const e = emptyState();
   s = Object.assign(e, s || {});
@@ -133,12 +159,20 @@ function migrate(s) {
   ['artikel', 'mitarbeiter', 'lager', 'ausgaben', 'bestellungen', 'positionen', 'groessenhistorie', 'protokoll'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
   s.artikel.forEach(ensureMindest);
   normalisiereLaengen(s);
+  /* Bereiche: fehlende Zuordnung ergänzen (ältere Daten -> Tierpflege) */
+  s.mitarbeiter.forEach(m => { m.bereich = m.bereich && BEREICH_IDS.includes(m.bereich) ? m.bereich : bereichAusFunktion(s, m.funktion); });
+  const bB = Object.fromEntries(s.bestellungen.map(b => [b.nr, bereichOk(b.bereich)]));
+  s.bestellungen.forEach(b => { b.bereich = bereichOk(b.bereich); });
+  s.positionen.forEach(p => { if (!BEREICH_IDS.includes(p.bereich)) p.bereich = bB[p.nr] || 'tp'; });
+  const mA = Object.fromEntries(s.mitarbeiter.map(m => [m.id, m.bereich]));
+  s.ausgaben.forEach(a => { if (!BEREICH_IDS.includes(a.bereich)) a.bereich = mA[a.mid] || 'tp'; });
+  if (!Array.isArray(s.meta.bereichRegeln) || !s.meta.bereichRegeln.length) s.meta.bereichRegeln = DEFAULT_BEREICH_REGELN.map(r => ({ ...r }));
   return s;
 }
 function freshStartState() {
   const s = emptyState();
   s.artikel = ((START_DATA && START_DATA.artikel) || []).map(a => ({ ...a, aktiv: true }));
-  s.mitarbeiter = ((START_DATA && START_DATA.mitarbeiter) || []).map(m => ({ id: m.id, nachname: m.nachname, vorname: m.vorname, funktion: m.funktion, status: 'aktiv', eintritt: '', austritt: '', bemerkung: m.bemerkung || '', groessen: {}, erstellt: nowIso() }));
+  s.mitarbeiter = ((START_DATA && START_DATA.mitarbeiter) || []).map(m => ({ id: m.id, nachname: m.nachname, vorname: m.vorname, funktion: m.funktion, bereich: bereichAusFunktion(null, m.funktion), status: 'aktiv', eintritt: '', austritt: '', bemerkung: m.bemerkung || '', groessen: {}, erstellt: nowIso() }));
   s.zaehler.mitarbeiter = s.mitarbeiter.length;
   s.protokoll.unshift({ zeit: nowIso(), aktion: 'Datenbank erstellt', detail: 'Leere Datenbank angelegt – Artikel und Mitarbeiter werden in der Excel-Datei verwaltet.' });
   return s;
@@ -206,10 +240,10 @@ function stJahre(s) {
   return [...set].sort().reverse();
 }
 /* Grössen eines Artikels bei aktiven Mitarbeitern: Verteilung, ausreisser-robuste Ø-Grösse, häufigste Grösse */
-function stGroessen(s, aid) {
+function stGroessen(s, aid, maList) {
   const a = s.artikel.find(y => y.id === aid) || {};
   const cnt = {}; const txtW = [], numW = []; let einh = 0;
-  s.mitarbeiter.filter(m => m.status === 'aktiv').forEach(m => {
+  (maList || s.mitarbeiter.filter(m => m.status === 'aktiv')).forEach(m => {
     const v = m.groessen && m.groessen[aid]; if (!v || !v.g) return;
     cnt[v.g] = (cnt[v.g] || 0) + 1;
     const r = stRang(v.g);
@@ -241,16 +275,17 @@ function stGroessen(s, aid) {
   const hfg = liste.slice().sort((x, y) => y.k - x.k || variantCmp(a, x, y))[0];
   return { cnt, liste, n, avg, avgR, sonder, hfg: hfg ? hfg.g : '', anzahl: liste.reduce((t, x) => t + x.k, 0) };
 }
-function statistikData(s, jahr = '', basis = 'auto') {
+function statistikData(s, jahr = '', basis = 'auto', bid = '') {
   jahr = String(jahr || '');
+  const imB = x => !bid || bereichOk(x) === bid; /* bid = '' -> beide Bereiche */
   const { storno, bMap } = stGueltigBest(s);
   const imJ = d => !jahr || String(d || '').startsWith(jahr);
-  const aus = s.ausgaben.filter(a => imJ(a.datum));
-  const bst = s.bestellungen.filter(b => b.status !== 'storniert' && imJ(b.datum));
-  const pos = s.positionen.filter(p => !storno.has(p.nr) && imJ(stPosDatum(p, bMap)));
+  const aus = s.ausgaben.filter(a => imJ(a.datum) && imB(a.bereich));
+  const bst = s.bestellungen.filter(b => b.status !== 'storniert' && imJ(b.datum) && imB(b.bereich));
+  const pos = s.positionen.filter(p => !storno.has(p.nr) && imJ(stPosDatum(p, bMap)) && imB(p.bereich || (bMap[p.nr] || {}).bereich));
   const art = id => s.artikel.find(a => a.id === id) || { name: id, code: '', kategorie: '' };
   const maOf = id => s.mitarbeiter.find(m => m.id === id) || null;
-  const maAktiv = s.mitarbeiter.filter(m => m.status === 'aktiv');
+  const maAktiv = s.mitarbeiter.filter(m => m.status === 'aktiv' && imB(m.bereich));
   const stk = {}, stkP = {}, stkProf = {};
   aus.forEach(a => { stk[a.aid] = (stk[a.aid] || 0) + (Number(a.menge) || 0); });
   pos.forEach(p => { stkP[p.aid] = (stkP[p.aid] || 0) + (Number(p.bestellt) || 0); });
@@ -260,7 +295,7 @@ function statistikData(s, jahr = '', basis = 'auto') {
   let groessenBasis = basis;
   if (!['ausgaben', 'bestellt', 'profile'].includes(groessenBasis)) groessenBasis = topAus.length ? 'ausgaben' : (topBest.length ? 'bestellt' : 'profile');
   const beliebt = groessenBasis === 'ausgaben' ? topAus : (groessenBasis === 'bestellt' ? topBest : topProf);
-  const groessenTop = beliebt.slice(0, 10).map(x => ({ ...x, ...stGroessen(s, x.id) }));
+  const groessenTop = beliebt.slice(0, 10).map(x => ({ ...x, ...stGroessen(s, x.id, maAktiv) }));
   /* Monatsverlauf: gewähltes Jahr (Jan–Dez) oder letzte 12 Monate */
   const monate = [];
   if (jahr) ST_MONAT.forEach((m, i) => monate.push({ key: jahr + '-' + pad(i + 1), lbl: m, jahr, stk: 0, best: 0 }));
@@ -272,12 +307,13 @@ function statistikData(s, jahr = '', basis = 'auto') {
   aus.forEach(a => { const j = stJahrM(a.datum); if (j) quartale[Math.floor((parseInt(j.m, 10) - 1) / 3)].stk += Number(a.menge) || 0; });
   pos.forEach(p => { const j = stJahrM(stPosDatum(p, bMap)); if (j) quartale[Math.floor((parseInt(j.m, 10) - 1) / 3)].best += Number(p.bestellt) || 0; });
   /* Jahresvergleich (immer alle Jahre) */
+  const aAlle = s.ausgaben.filter(a => imB(a.bereich)), pAlle = s.positionen.filter(p => !storno.has(p.nr) && imB(p.bereich || (bMap[p.nr] || {}).bereich));
   const jahreStat = stJahre(s).map(j => ({
     jahr: j,
-    stk: s.ausgaben.filter(a => String(a.datum).startsWith(j)).reduce((t, a) => t + (Number(a.menge) || 0), 0),
-    buch: s.ausgaben.filter(a => String(a.datum).startsWith(j)).length,
-    best: s.positionen.filter(p => !storno.has(p.nr) && String(stPosDatum(p, bMap)).startsWith(j)).reduce((t, p) => t + (Number(p.bestellt) || 0), 0),
-    bestellungen: s.bestellungen.filter(b => b.status !== 'storniert' && String(b.datum).startsWith(j)).length
+    stk: aAlle.filter(a => String(a.datum).startsWith(j)).reduce((t, a) => t + (Number(a.menge) || 0), 0),
+    buch: aAlle.filter(a => String(a.datum).startsWith(j)).length,
+    best: pAlle.filter(p => String(stPosDatum(p, bMap)).startsWith(j)).reduce((t, p) => t + (Number(p.bestellt) || 0), 0),
+    bestellungen: s.bestellungen.filter(b => b.status !== 'storniert' && imB(b.bereich) && String(b.datum).startsWith(j)).length
   }));
   /* Auswertung nach Kategorie */
   const katMap = {};
@@ -303,6 +339,7 @@ function statistikData(s, jahr = '', basis = 'auto') {
     .sort((a, b) => b.bestand - a.bestand || a.name.localeCompare(b.name, 'de'));
   /* Grössenwechsel (Historie) */
   const histImJ = s.groessenhistorie.filter(h => imJ(h.datum) && h.alt && h.neu && h.neu !== 'zurückgesetzt').length;
+  const bericht = BEREICHE.map(b => ({ id: b.id, name: b.name, ma: s.mitarbeiter.filter(m => m.status === 'aktiv' && bereichOk(m.bereich) === b.id).length, aus: s.ausgaben.filter(a => bereichOk(a.bereich) === b.id && imJ(a.datum)).reduce((t, a) => t + (Number(a.menge) || 0), 0), best: s.bestellungen.filter(x => bereichOk(x.bereich) === b.id && imJ(x.datum) && x.status !== 'storniert').length }));
   /* Ausgaben pro Mitarbeiter und pro Funktion */
   const ma = {};
   aus.forEach(a => { const o = ma[a.mid] = ma[a.mid] || { id: a.mid, name: a.name || maName(maOf(a.mid)), stk: 0, buch: 0 }; o.stk += Number(a.menge) || 0; o.buch++; });
@@ -325,11 +362,11 @@ function statistikData(s, jahr = '', basis = 'auto') {
   s.artikel.filter(a => a.aktiv !== false).forEach(a => mindestEintraege(a).forEach(x => { const b = s.lager.filter(l => l.aid === a.id && l.g === x.g && (l.l || '') === x.l).reduce((t, l) => t + (l.bestand || 0), 0); if (b < x.n) mindestN++; }));
   /* Artikelgesamtreihe für Tabelle/Export */
   const ids = new Set([...Object.keys(stk), ...Object.keys(stkP), ...Object.keys(stkProf)]);
-  const artikelReihe = [...ids].map(id => ({ id, name: art(id).name, code: art(id).code || '', kat: art(id).kategorie || '', stk: stk[id] || 0, best: stkP[id] || 0, ...stGroessen(s, id) })).sort((a, b) => b.stk - a.stk || b.best - a.best || b.anzahl - a.anzahl || a.name.localeCompare(b.name, 'de'));
-  const letzte = s.ausgaben.slice().sort((a, b) => String(b.datum).localeCompare(String(a.datum)))[0] || null;
+  const artikelReihe = [...ids].map(id => ({ id, name: art(id).name, code: art(id).code || '', kat: art(id).kategorie || '', stk: stk[id] || 0, best: stkP[id] || 0, ...stGroessen(s, id, maAktiv) })).sort((a, b) => b.stk - a.stk || b.best - a.best || b.anzahl - a.anzahl || a.name.localeCompare(b.name, 'de'));
+  const letzte = aAlle.slice().sort((a, b) => String(b.datum).localeCompare(String(a.datum)))[0] || null;
   const ausStk = aus.reduce((t, a) => t + (Number(a.menge) || 0), 0);
   return {
-    jahr, jahre: stJahre(s), monate, quartale, jahreStat, topAus, topBest, topProf, groessenTop, groessenBasis, kategorien, ladenhueter, topMa, funktionen, grVerteilung, artikelReihe, letzte,
+    jahr, bereich: bid || '', bereiche: bericht, jahre: stJahre(s), monate, quartale, jahreStat, topAus, topBest, topProf, groessenTop, groessenBasis, kategorien, ladenhueter, topMa, funktionen, grVerteilung, artikelReihe, letzte,
     kpi: {
       ausStk, ausBuch: aus.length,
       ausProMa: maAktiv.length ? Math.round(ausStk / maAktiv.length * 10) / 10 : 0,
@@ -364,6 +401,8 @@ function statistikBlatt(wb, s) {
   const k = st.kpi;
   titel('Kennzahlen (alle Jahre)');
   tabelle(['Kennzahl', 'Wert'], [['Ausgaben an Mitarbeiter (Stk)', k.ausStk], ['Ausgaben-Buchungen', k.ausBuch], ['Ø Ausgaben pro aktivem Mitarbeiter', k.ausProMa], ['Bestellt (Stk, ohne Storno)', k.bestStk], ['Bestellungen', k.bestellungen], ['davon offen', k.offen], ['Lagerquote (direkt ab Lager)', k.lagerQuote !== null ? k.lagerQuote + ' %' : '–'], ['Aktive Mitarbeiter', k.maAktiv], ['Aktive Mitarbeiter mit Grössen', k.maMitGroessen], ['Grösseneinträge aktiv', k.groessenEintraege], ['Artikel im Sortiment (aktiv)', k.artikelAktiv], ['Lagerbestand gesamt (Stk)', k.lager], ['Lagerbestand ohne aktiven Bedarf (Stk)', k.ladenhueterStk], ['Grössen unter Mindestbestand', k.mindest], ['Meist benutzter Artikel', k.staerkster ? k.staerkster.name + ' (' + k.staerkster.stk + ' Stk)' : '–']]);
+  titel('Bereiche');
+  tabelle(['Bereich', 'Aktive Mitarbeiter', 'Ausgaben (Stk)', 'Bestellungen'], st.bereiche.map(b => [b.name, b.ma, b.aus, b.best]));
   titel('Zeitraum: Ausgaben und Bestellungen');
   const zr = [['Gesamt (alle Jahre)', st.kpi.ausStk, st.kpi.ausBuch, st.kpi.bestStk, st.kpi.bestellungen], ...st.jahreStat.map(j => [j.jahr, j.stk, j.buch, j.best, j.bestellungen]), ...st.monate.filter(m => m.stk || m.best).map(m => [m.lbl + ' ' + m.jahr, m.stk, '', m.best, ''])];
   tabelle(['Zeitraum', 'Ausgaben (Stk)', 'Ausgaben (Buchungen)', 'Bestellt (Stk)', 'Bestellungen'], zr);
@@ -388,7 +427,7 @@ async function exportWorkbook(state) {
   wb.creator = 'Arbeitskleider-Tool'; wb.created = new Date(); wb.modified = new Date();
   const arts = s.artikel.slice().sort((a, b) => a.id.localeCompare(b.id));
   const aktArt = arts.filter(a => a.aktiv !== false);
-  const bedarf = (() => { const map = {}; s.mitarbeiter.filter(m => m.status === 'aktiv').forEach(m => Object.entries(m.groessen || {}).forEach(([aid, v]) => { if (!v || !v.g) return; const k = lagerKey(aid, v.g, v.l); map[k] = (map[k] || 0) + 1; })); return map; })();
+  const bedarf = (() => { const map = {}; s.mitarbeiter.filter(m => m.status === 'aktiv').forEach(m => Object.entries(m.groessen || {}).forEach(([aid, v]) => { if (!v || !v.g) return; const k = lagerKey(aid, v.g, v.l) + '|' + bereichOk(m.bereich); map[k] = (map[k] || 0) + 1; })); return map; })();
 
   /* Übersicht */
   const ov = wb.addWorksheet('Übersicht', { views: [{ showGridLines: false }] });
@@ -399,6 +438,7 @@ async function exportWorkbook(state) {
     ['Letzte Speicherung', new Date().toLocaleString('de-CH')],
     ['Format-Version', DB_VERSION],
     ['Mitarbeiter aktiv / total', s.mitarbeiter.filter(m => m.status === 'aktiv').length + ' / ' + s.mitarbeiter.length],
+    ...BEREICHE.map(b => ['Aktive Mitarbeiter ' + b.name, s.mitarbeiter.filter(m => m.status === 'aktiv' && bereichOk(m.bereich) === b.id).length]),
     ['Artikel aktiv / total', aktArt.length + ' / ' + s.artikel.length],
     ['Lagerpositionen', s.lager.filter(l => l.bestand > 0).length],
     ['Lagerbestand gesamt (Stk)', s.lager.reduce((a, l) => a + (l.bestand || 0), 0)],
@@ -407,10 +447,11 @@ async function exportWorkbook(state) {
     ['Ausgaben', s.ausgaben.reduce((a, x) => a + x.menge, 0) + ' Stk in ' + s.ausgaben.length + ' Buchungen']
   ];
   info.forEach((r, i) => { ov.getCell(4 + i, 1).value = r[0]; ov.getCell(4 + i, 1).font = { bold: true }; ov.getCell(4 + i, 2).value = r[1]; });
-  ov.getCell(13, 1).value = 'Gelöschte Standardartikel'; ov.getCell(13, 1).font = { bold: true }; ov.getCell(13, 2).value = (s.meta.geloescht || []).join(', ');
-  let yy = 14;
+  const yy0 = 14 + BEREICHE.length;
+  ov.getCell(yy0, 1).value = 'Gelöschte Standardartikel'; ov.getCell(yy0, 1).font = { bold: true }; ov.getCell(yy0, 2).value = (s.meta.geloescht || []).join(', ');
+  let yy = yy0 + 1;
   ov.getCell(yy++, 1).value = 'Blätter dieser Datenbank'; ov.getCell(yy - 1, 1).font = { bold: true, size: 13, color: { argb: 'FF005C59' } };
-  [['Mitarbeiter', 'Übersicht aller Mitarbeiter mit Grössen pro Artikel (zum Lesen und Drucken).'], ['Grössen', 'Detaildaten: eine Zeile pro Mitarbeiter und Artikel (wird beim Laden verwendet).'], ['Lager', 'Lagerbestand je Artikel, Grösse und Länge inkl. Bedarf und fehlenden Stück zum Mindestbestand. Mindestbestände stehen im Blatt Artikel.'],
+  [['Bereiche', 'Zuordnung Funktion → Bereich (Tierpflege & Handwerk oder Verwaltung & Shop). Neue Funktionen hier eintragen; nicht aufgeführte Funktionen gehören zu Tierpflege & Handwerk.'], ['Mitarbeiter', 'Übersicht aller Mitarbeiter mit Bereich und Grössen pro Artikel (zum Lesen und Drucken).'], ['Grössen', 'Detaildaten: eine Zeile pro Mitarbeiter und Artikel (wird beim Laden verwendet).'], ['Lager', 'Lagerbestand je Artikel, Grösse und Länge inkl. Bedarf und fehlenden Stück zum Mindestbestand. Mindestbestände stehen im Blatt Artikel.'],
     ['Ausgaben', 'Chronologisches Protokoll aller Ausgaben an Mitarbeiter.'], ['Bestellungen', 'Bestellungen mit Status und Summen.'], ['Bestellpositionen', 'Alle Positionen der Bestellungen inkl. Mengen aus Lager / Bestellung.'],
     ['Grössenhistorie', 'Protokoll der Grössenänderungen.'], ['Protokoll', 'Änderungsprotokoll des Tools.'], ['Statistik', 'Auswertung: meist benutzte Artikel, Top 10 bestellt, Durchschnittsgrössen, Jahres- und Monatsvergleich. Wird beim Speichern neu berechnet.']].forEach(r => { ov.getCell(yy, 1).value = r[0]; ov.getCell(yy, 1).font = { bold: true }; ov.getCell(yy, 2).value = r[1]; yy++; });
 
@@ -419,18 +460,19 @@ async function exportWorkbook(state) {
 
   /* Mitarbeiter-Übersicht */
   const maSort = s.mitarbeiter.slice().sort((a, b) => (a.status === b.status ? 0 : a.status === 'aktiv' ? -1 : 1) || maName(a).localeCompare(maName(b), 'de'));
-  const mh = ['ID', 'Status', 'Nachname', 'Vorname', 'Funktion', 'Eintritt', 'Austritt', 'Bemerkung', ...aktArt.map(a => a.name + '\n' + (a.code || ''))];
-  const mw = [8, 9, 20, 18, 17, 11, 11, 34, ...aktArt.map(() => 15)];
-  const mws = sheetFromRows(wb, 'Mitarbeiter', mh, [], mw, { wrap: false, dateCols: [6, 7], zebra: false });
+  const mh = ['ID', 'Status', 'Nachname', 'Vorname', 'Funktion', 'Bereich', 'Eintritt', 'Austritt', 'Bemerkung', ...aktArt.map(a => a.name + '\n' + (a.code || ''))];
+  const mw = [8, 9, 20, 18, 17, 22, 11, 11, 34, ...aktArt.map(() => 15)];
+  const mws = sheetFromRows(wb, 'Mitarbeiter', mh, [], mw, { wrap: false, dateCols: [7, 8], zebra: false });
   maSort.forEach(m => {
-    const row = mws.addRow([m.id, m.status === 'aktiv' ? 'aktiv' : 'inaktiv', m.nachname, m.vorname, m.funktion || '', m.eintritt ? new Date(m.eintritt) : null, m.austritt ? new Date(m.austritt) : null, m.bemerkung || '', ...aktArt.map(a => { const v = m.groessen && m.groessen[a.id]; if (!v || !v.g) return ''; return groessenText(v.g, v.l) + (v.v ? '\n' + v.v : ''); })]);
+    const row = mws.addRow([m.id, m.status === 'aktiv' ? 'aktiv' : 'inaktiv', m.nachname, m.vorname, m.funktion || '', bereichName(m.bereich), m.eintritt ? new Date(m.eintritt) : null, m.austritt ? new Date(m.austritt) : null, m.bemerkung || '', ...aktArt.map(a => { const v = m.groessen && m.groessen[a.id]; if (!v || !v.g) return ''; return groessenText(v.g, v.l) + (v.v ? '\n' + v.v : ''); })]);
     row.alignment = { vertical: 'middle', wrapText: true };
     row.eachCell({ includeEmpty: true }, c => { c.border = XL_BORDER; c.alignment = { vertical: 'middle', wrapText: true }; });
-    row.getCell(6).numFmt = 'DD.MM.YYYY'; row.getCell(7).numFmt = 'DD.MM.YYYY';
+    row.getCell(7).numFmt = 'DD.MM.YYYY'; row.getCell(8).numFmt = 'DD.MM.YYYY';
     row.getCell(2).alignment = { vertical: 'middle', horizontal: 'center' };
     row.getCell(2).fill = m.status === 'aktiv' ? XL_STYLE.sub : XL_STYLE.grey;
     row.getCell(2).font = { bold: true, color: { argb: m.status === 'aktiv' ? 'FF005C59' : 'FF6C757D' } };
-    aktArt.forEach((a, i) => { const v = m.groessen && m.groessen[a.id]; if (v && v.v) row.getCell(9 + i).fill = XL_STYLE.warn; });
+    row.getCell(6).font = { color: { argb: 'FF495057' } };
+    aktArt.forEach((a, i) => { const v = m.groessen && m.groessen[a.id]; if (v && v.v) row.getCell(10 + i).fill = XL_STYLE.warn; });
   });
   mws.getColumn(2).alignment = { horizontal: 'center' };
 
@@ -441,21 +483,25 @@ async function exportWorkbook(state) {
 
   /* Lager */
   const lRows = s.lager.slice().sort((a, b) => { const aa = ARTIKEL(a.aid), bb = ARTIKEL(b.aid); if (a.aid !== b.aid) return a.aid.localeCompare(b.aid); return variantCmp(aa || {}, a, b); })
-    .map(l => { const a = ARTIKEL(l.aid) || { name: l.aid, code: '', kategorie: '', schnitt: '' }; const bd = bedarf[lagerKey(l.aid, l.g, l.l)] || 0; const mdm = mindestGet(a, l.g, l.l); const lowM = mdm > 0 && (l.bestand || 0) < mdm; return [l.aid, a.name, a.code || '', a.kategorie || '', a.schnitt || '', l.g, l.l || '', l.bestand || 0, bd, lowM ? mdm - (l.bestand || 0) : '', lowM ? 'Unter Mindestbestand' : '']; });
-  const lws = sheetFromRows(wb, 'Lager', ['Artikel-ID', 'Artikel', 'Artikelcode', 'Kategorie', 'Schnitt', 'Grösse', 'Länge', 'Bestand', 'Bedarf (aktive MA)', 'Fehlende z. Mindestbest.', 'Hinweis'], lRows, [10, 36, 16, 14, 14, 14, 12, 9, 17, 11, 24], { rowStyle: (row) => { const hint = row.getCell(11).value; if (hint) { row.getCell(11).fill = XL_STYLE.bad; row.getCell(11).font = { color: { argb: 'FFC8323C' }, bold: true }; } } });
-  [8, 9, 10].forEach(ci => { lws.getColumn(ci).numFmt = '0'; });
+    .map(l => { const a = ARTIKEL(l.aid) || { name: l.aid, code: '', kategorie: '', schnitt: '' }; const kL = lagerKey(l.aid, l.g, l.l); const bd = BEREICH_IDS.reduce((t, b) => t + (bedarf[kL + '|' + b] || 0), 0); const mdm = mindestGet(a, l.g, l.l); const lowM = mdm > 0 && (l.bestand || 0) < mdm; return [l.aid, a.name, a.code || '', a.kategorie || '', a.schnitt || '', l.g, l.l || '', l.bestand || 0, bd, ...BEREICH_IDS.map(b => bedarf[kL + '|' + b] || 0), lowM ? mdm - (l.bestand || 0) : '', lowM ? 'Unter Mindestbestand' : '']; });
+  const lFehl = 9 + BEREICHE.length, lHint = lFehl + 1;
+const lws = sheetFromRows(wb, 'Lager', ['Artikel-ID', 'Artikel', 'Artikelcode', 'Kategorie', 'Schnitt', 'Grösse', 'Länge', 'Bestand', 'Bedarf (aktive MA)', ...BEREICHE.map(b => 'Bedarf ' + b.kurz), 'Fehlende z. Mindestbest.', 'Hinweis'], lRows, [10, 36, 16, 14, 14, 14, 12, 9, 17, 12, 12, 11, 24], { rowStyle: (row) => { const hint = row.getCell(lHint).value; if (hint) { row.getCell(lHint).fill = XL_STYLE.bad; row.getCell(lHint).font = { color: { argb: 'FFC8323C' }, bold: true }; } } });
+  [8, 9, 10, 11].forEach(ci => { lws.getColumn(ci).numFmt = '0'; });
 
   /* Ausgaben */
-  const aus = s.ausgaben.slice().sort((a, b) => b.datum.localeCompare(a.datum)).map(x => [x.datum, x.mid, x.name, x.aid, (ARTIKEL(x.aid) || {}).name || x.aid, (ARTIKEL(x.aid) || {}).code || '', x.g, x.l || '', x.menge, x.quelle === 'bestellung' ? 'aus Bestellung' : 'aus Lager', x.nr || '', x.bemerkung || '']);
-  sheetFromRows(wb, 'Ausgaben', ['Datum', 'Mitarbeiter-ID', 'Mitarbeiter', 'Artikel-ID', 'Artikel', 'Artikelcode', 'Grösse', 'Länge', 'Menge', 'Quelle', 'Bestellnr', 'Bemerkung'], aus, [11, 13, 30, 10, 36, 16, 14, 12, 8, 14, 14, 30]);
+  const aus = s.ausgaben.slice().sort((a, b) => b.datum.localeCompare(a.datum)).map(x => [x.datum, bereichName(x.bereich || (s.mitarbeiter.find(m => m.id === x.mid) || {}).bereich), x.mid, x.name, x.aid, (ARTIKEL(x.aid) || {}).name || x.aid, (ARTIKEL(x.aid) || {}).code || '', x.g, x.l || '', x.menge, x.quelle === 'bestellung' ? 'aus Bestellung' : 'aus Lager', x.nr || '', x.bemerkung || '']);
+  sheetFromRows(wb, 'Ausgaben', ['Datum', 'Bereich', 'Mitarbeiter-ID', 'Mitarbeiter', 'Artikel-ID', 'Artikel', 'Artikelcode', 'Grösse', 'Länge', 'Menge', 'Quelle', 'Bestellnr', 'Bemerkung'], aus, [11, 13, 30, 10, 36, 16, 14, 12, 8, 14, 14, 30]);
 
   /* Bestellungen */
-  const best = s.bestellungen.slice().sort((a, b) => b.nr.localeCompare(a.nr)).map(b => { const p = s.positionen.filter(x => x.nr === b.nr); const sum = f => p.reduce((a, x) => a + (x[f] || 0), 0); const lager = p.length && p.every(x => x.mid === LAGER_MID); return [b.nr, b.datum, b.status, lager ? 'Lagerbestellung' : 'Mitarbeiter', p.length, sum('menge'), sum('ausLager'), sum('bestellt'), sum('geliefert'), b.notiz || '', b.geliefertAm ? new Date(b.geliefertAm) : '']; });
-  sheetFromRows(wb, 'Bestellungen', ['Bestellnr', 'Datum', 'Status', 'Art', 'Positionen', 'Menge total', 'Aus Lager', 'Zu bestellen', 'Geliefert', 'Notiz', 'Geliefert am'], best, [15, 11, 18, 15, 11, 12, 11, 13, 10, 40, 12]);
+  const best = s.bestellungen.slice().sort((a, b) => b.nr.localeCompare(a.nr)).map(b => { const p = s.positionen.filter(x => x.nr === b.nr); const sum = f => p.reduce((a, x) => a + (x[f] || 0), 0); const lager = p.length && p.every(x => x.mid === LAGER_MID); return [b.nr, b.datum, bereichName(b.bereich), b.status, lager ? 'Lagerbestellung' : 'Mitarbeiter', p.length, sum('menge'), sum('ausLager'), sum('bestellt'), sum('geliefert'), b.notiz || '', b.geliefertAm ? new Date(b.geliefertAm) : '']; });
+  sheetFromRows(wb, 'Bestellungen', ['Bestellnr', 'Datum', 'Bereich', 'Status', 'Art', 'Positionen', 'Menge total', 'Aus Lager', 'Zu bestellen', 'Geliefert', 'Notiz', 'Geliefert am'], best, [15, 11, 18, 15, 11, 12, 11, 13, 10, 40, 12]);
 
   /* Bestellpositionen */
-  const pos = s.positionen.slice().sort((a, b) => a.nr.localeCompare(b.nr)).map(p => [p.nr, p.datum || (s.bestellungen.find(b => b.nr === p.nr) || {}).datum || '', p.mid, p.name, p.aid, (ARTIKEL(p.aid) || {}).name || p.aid, (ARTIKEL(p.aid) || {}).code || '', p.g, p.l || '', p.menge, p.ausLager, p.bestellt, p.geliefert, p.ausgabeAm || '', p.vermerk || '']);
-  sheetFromRows(wb, 'Bestellpositionen', ['Bestellnr', 'Datum', 'Mitarbeiter-ID', 'Mitarbeiter', 'Artikel-ID', 'Artikel', 'Artikelcode', 'Grösse', 'Länge', 'Menge', 'Aus Lager', 'Zu bestellen', 'Geliefert', 'Ausgabe am', 'Vermerk'], pos, [15, 11, 13, 30, 10, 36, 16, 14, 12, 8, 10, 12, 10, 12, 26]);
+  const pos = s.positionen.slice().sort((a, b) => a.nr.localeCompare(b.nr)).map(p => [p.nr, p.datum || (s.bestellungen.find(b => b.nr === p.nr) || {}).datum || '', bereichName(p.bereich || (s.bestellungen.find(b => b.nr === p.nr) || {}).bereich), p.mid, p.name, p.aid, (ARTIKEL(p.aid) || {}).name || p.aid, (ARTIKEL(p.aid) || {}).code || '', p.g, p.l || '', p.menge, p.ausLager, p.bestellt, p.geliefert, p.ausgabeAm || '', p.vermerk || '']);
+  sheetFromRows(wb, 'Bestellpositionen', ['Bestellnr', 'Datum', 'Bereich', 'Mitarbeiter-ID', 'Mitarbeiter', 'Artikel-ID', 'Artikel', 'Artikelcode', 'Grösse', 'Länge', 'Menge', 'Aus Lager', 'Zu bestellen', 'Geliefert', 'Ausgabe am', 'Vermerk'], pos, [15, 11, 13, 30, 10, 36, 16, 14, 12, 8, 10, 12, 10, 12, 26]);
+
+  /* Bereiche (Zuordnung Funktion → Bereich) */
+  sheetFromRows(wb, 'Bereiche', ['Funktion', 'Bereich'], bereichRegeln(s).map(r => [r.funktion, bereichName(r.bereich)]), [30, 28]);
 
   /* Grössenhistorie */
   sheetFromRows(wb, 'Grössenhistorie', ['Datum', 'Mitarbeiter-ID', 'Mitarbeiter', 'Artikel', 'Alte Grösse', 'Neue Grösse'], s.groessenhistorie.map(h => [h.datum, h.mid, h.name, (ARTIKEL(h.aid) || {}).name || h.art || h.aid, h.alt, h.neu]), [11, 13, 30, 36, 16, 16]);
@@ -481,9 +527,12 @@ async function importWorkbook(buf) {
   const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buf);
   if (!wb.getWorksheet('Mitarbeiter')) throw new Error('Das ist keine gültige Datenbank-Datei (Blatt „Mitarbeiter“ fehlt).');
   const s = emptyState();
+  /* Bereiche zuerst: Zuordnung Funktion → Bereich (fehlt das Blatt, gelten die Standard-Zuordnungen) */
+  const rb = readSheet(wb, 'Bereiche');
+  if (rb && rb.length) { const regeln = []; rb.forEach(r => { const f = String(r['Funktion'] || '').trim(), b = bereichAusText(r['Bereich']); if (f && b && !regeln.some(x => x.funktion.toLowerCase() === f.toLowerCase())) regeln.push({ funktion: f, bereich: b }); }); if (regeln.length) s.meta.bereichRegeln = regeln; }
   (readSheet(wb, 'Mitarbeiter') || []).forEach(r => {
     const id = String(r['ID'] || '').trim(); if (!id) return;
-    s.mitarbeiter.push({ id, nachname: String(r['Nachname'] || ''), vorname: String(r['Vorname'] || ''), funktion: String(r['Funktion'] || ''), status: String(r['Status'] || 'aktiv').trim().toLowerCase() === 'inaktiv' ? 'inaktiv' : 'aktiv', eintritt: String(r['Eintritt'] || ''), austritt: String(r['Austritt'] || ''), bemerkung: String(r['Bemerkung'] || ''), groessen: {} });
+    s.mitarbeiter.push({ id, bereich: bereichAusText(r['Bereich']) || bereichAusFunktion(s, r['Funktion']), nachname: String(r['Nachname'] || ''), vorname: String(r['Vorname'] || ''), funktion: String(r['Funktion'] || ''), status: String(r['Status'] || 'aktiv').trim().toLowerCase() === 'inaktiv' ? 'inaktiv' : 'aktiv', eintritt: String(r['Eintritt'] || ''), austritt: String(r['Austritt'] || ''), bemerkung: String(r['Bemerkung'] || ''), groessen: {} });
   });
   (readSheet(wb, 'Grössen') || []).forEach(r => {
     const m = s.mitarbeiter.find(x => x.id === String(r['Mitarbeiter-ID']).trim()); if (!m) return;
@@ -493,9 +542,9 @@ async function importWorkbook(buf) {
   const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
   const legacyMind = {}; /* alte Varianten-Mindestwerte aus dem Lager-Blatt */
   (readSheet(wb, 'Lager') || []).forEach(r => { const aid = String(r['Artikel-ID'] || '').trim(), g = normSize(r['Grösse']), l = String(r['Länge'] || ''); if (!aid || !g) return; const lm = num(r['Mindestbestand']); if (lm > 0) { legacyMind[aid] = legacyMind[aid] || {}; legacyMind[aid][mindestKey(g, l)] = lm; } s.lager.push({ aid, g, l, bestand: num(r['Bestand']) }); });
-  (readSheet(wb, 'Ausgaben') || []).forEach(r => s.ausgaben.push({ datum: String(r['Datum'] || ''), mid: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), aid: String(r['Artikel-ID'] || ''), g: String(r['Grösse'] || ''), l: String(r['Länge'] || ''), menge: num(r['Menge']), quelle: String(r['Quelle'] || '') === 'aus Bestellung' ? 'bestellung' : 'lager', nr: String(r['Bestellnr'] || ''), bemerkung: String(r['Bemerkung'] || '') }));
-  (readSheet(wb, 'Bestellungen') || []).forEach(r => s.bestellungen.push({ nr: String(r['Bestellnr'] || ''), datum: String(r['Datum'] || ''), status: String(r['Status'] || 'offen'), notiz: String(r['Notiz'] || ''), geliefertAm: String(r['Geliefert am'] || '').split('T')[0] }));
-  (readSheet(wb, 'Bestellpositionen') || []).forEach(r => s.positionen.push({ nr: String(r['Bestellnr'] || ''), datum: String(r['Datum'] || ''), mid: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), aid: String(r['Artikel-ID'] || ''), g: String(r['Grösse'] || ''), l: String(r['Länge'] || ''), menge: num(r['Menge']), ausLager: num(r['Aus Lager']), bestellt: num(r['Zu bestellen']), geliefert: num(r['Geliefert']), ausgabeAm: String(r['Ausgabe am'] || '').split('T')[0], vermerk: String(r['Vermerk'] || '') }));
+  (readSheet(wb, 'Ausgaben') || []).forEach(r => s.ausgaben.push({ datum: String(r['Datum'] || ''), bereich: bereichAusText(r['Bereich']) || (s.mitarbeiter.find(x => x.id === String(r['Mitarbeiter-ID'] || '')) || {}).bereich || 'tp', mid: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), aid: String(r['Artikel-ID'] || ''), g: String(r['Grösse'] || ''), l: String(r['Länge'] || ''), menge: num(r['Menge']), quelle: String(r['Quelle'] || '') === 'aus Bestellung' ? 'bestellung' : 'lager', nr: String(r['Bestellnr'] || ''), bemerkung: String(r['Bemerkung'] || '') }));
+  (readSheet(wb, 'Bestellungen') || []).forEach(r => s.bestellungen.push({ nr: String(r['Bestellnr'] || ''), datum: String(r['Datum'] || ''), bereich: bereichAusText(r['Bereich']) || '', status: String(r['Status'] || 'offen'), notiz: String(r['Notiz'] || ''), geliefertAm: String(r['Geliefert am'] || '').split('T')[0] }));
+  (readSheet(wb, 'Bestellpositionen') || []).forEach(r => s.positionen.push({ nr: String(r['Bestellnr'] || ''), datum: String(r['Datum'] || ''), bereich: bereichAusText(r['Bereich']) || '', mid: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), aid: String(r['Artikel-ID'] || ''), g: String(r['Grösse'] || ''), l: String(r['Länge'] || ''), menge: num(r['Menge']), ausLager: num(r['Aus Lager']), bestellt: num(r['Zu bestellen']), geliefert: num(r['Geliefert']), ausgabeAm: String(r['Ausgabe am'] || '').split('T')[0], vermerk: String(r['Vermerk'] || '') }));
   (readSheet(wb, 'Grössenhistorie') || []).forEach(r => s.groessenhistorie.push({ datum: String(r['Datum'] || ''), mid: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), aid: String(r['Artikel-ID'] || ''), alt: String(r['Alte Grösse'] || ''), neu: String(r['Neue Grösse'] || '') }));
   (readSheet(wb, 'Protokoll') || []).forEach(r => { const z = cellVal(r['Zeitpunkt']); s.protokoll.push({ zeit: z instanceof Date ? z.toISOString() : String(z || ''), aktion: String(r['Aktion'] || ''), detail: String(r['Details'] || '') }); });
 
@@ -636,7 +685,7 @@ function pdfHeader(doc, title, subtitle, meta) {
   doc.setFillColor(0, 92, 89); doc.rect(0, 0, W, 27, 'F');
   doc.setFillColor(255, 199, 32); doc.rect(0, 27, W, 1.6, 'F');
   doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.text('ZOO BASEL', 14, 13);
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text('Arbeitskleider Tierpflege', 14, 19.5);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text('Arbeitskleider Zoo Basel', 14, 19.5);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.text(title, W - 14, 12, { align: 'right' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(subtitle || '', W - 14, 18.5, { align: 'right' });
   let y = 38; doc.setTextColor(33, 37, 41);
@@ -645,7 +694,7 @@ function pdfHeader(doc, title, subtitle, meta) {
 }
 function pdfFooter(doc) {
   const n = doc.getNumberOfPages();
-  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120, 128, 134); doc.text('Zoo Basel – Tierpflege · ' + fmtDate(today()), 14, 290); doc.text('Seite ' + i + ' von ' + n, 196, 290, { align: 'right' }); }
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120, 128, 134); doc.text('Zoo Basel – Arbeitskleider · ' + fmtDate(today()), 14, 290); doc.text('Seite ' + i + ' von ' + n, 196, 290, { align: 'right' }); }
 }
 function tableStyle(doc, startY, head, body, opts = {}) {
   doc.autoTable({ startY, head: [head], body, margin: { left: 14, right: 14 }, styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.2, lineColor: [222, 226, 230], lineWidth: 0.1 }, headStyles: { fillColor: [0, 92, 89], textColor: 255, fontStyle: 'bold', fontSize: 9 }, alternateRowStyles: { fillColor: [246, 249, 249] }, columnStyles: opts.columnStyles, didDrawPage: (d) => {} });
@@ -654,7 +703,7 @@ function tableStyle(doc, startY, head, body, opts = {}) {
 function pdfBestellung(b) {
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pos = S.positionen.filter(p => p.nr === b.nr && p.bestellt > 0);
-  let y = pdfHeader(doc, 'Bestellung', 'Nr. ' + b.nr, [['Bestellnummer', b.nr], ['Datum', fmtDate(b.datum)], ['Empfänger', S.meta.org.empfaenger || '—'], ['Bereich', 'Tierpflege'], ['Status', b.status]]);
+  let y = pdfHeader(doc, 'Bestellung', 'Nr. ' + b.nr, [['Bestellnummer', b.nr], ['Datum', fmtDate(b.datum)], ['Empfänger', S.meta.org.empfaenger || '—'], ['Bereich', bereichName(b.bereich) + (b.lager && pos.every(p => p.lager || p.mid === LAGER_MID) ? ' (Lagerbestellung)' : '')], ['Status', b.status]]);
   if (!pos.length) { doc.setFontSize(11); doc.text('Alle Positionen dieser Bestellung wurden aus dem Lager entnommen. Es ist keine Nachbestellung nötig.', 14, y + 4); }
   else {
     const nurLager = pos.every(p => p.mid === LAGER_MID);
@@ -678,7 +727,7 @@ function pdfBestellung(b) {
 function pdfAusgabe(b) {
   const { jsPDF } = window.jspdf; const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pos = S.positionen.filter(p => p.nr === b.nr && p.ausLager > 0);
-  const meta = [['Bestellnummer', b.nr], ['Datum', fmtDate(b.datum)], ['Bereich', 'Tierpflege']];
+  const meta = [['Bestellnummer', b.nr], ['Datum', fmtDate(b.datum)], ['Bereich', bereichName(b.bereich)]];
   let y0 = pdfHeader(doc, 'Ausgabeliste', 'Nr. ' + b.nr, meta);
   if (!pos.length) { doc.setFontSize(11); doc.text('In dieser Bestellung wurden keine Artikel aus dem Lager entnommen.', 14, y0 + 4); pdfFooter(doc); return doc; }
   const byMa = {}; pos.forEach(p => { byMa[p.mid] = byMa[p.mid] || []; byMa[p.mid].push(p); });
@@ -716,8 +765,9 @@ function buildEml(to, subject, body, att) {
 }
 function sendAsEml(b, what) {
   const o = S.meta.org;
-  const subject = (o.betreff || 'Bestellung Arbeitskleidung Nr. {nr}').replace('{nr}', b.nr).replace('{datum}', fmtDate(b.datum));
-  const body = (o.mailtext || '').replace('{nr}', b.nr).replace('{datum}', fmtDate(b.datum));
+  const fill = t => String(t || '').replace(/\{nr\}/g, b.nr).replace(/\{datum\}/g, fmtDate(b.datum)).replace(/\{bereich\}/g, bereichName(b.bereich)).replace(/\{bereich-kurz\}/g, bereichKurz(b.bereich));
+  const subject = fill(o.betreff || 'Bestellung Arbeitskleidung {bereich} Nr. {nr}');
+  const body = fill(o.mailtext || '');
   const atts = [];
   if (what === 'lieferant') { const d = pdfBestellung(b); atts.push({ name: 'Bestellung_' + b.nr + '.pdf', mime: 'application/pdf', base64: d.output('datauristring').split(',')[1] }); }
   else { const d = pdfAusgabe(b); atts.push({ name: 'Ausgabeliste_' + b.nr + '.pdf', mime: 'application/pdf', base64: d.output('datauristring').split(',')[1] }); }

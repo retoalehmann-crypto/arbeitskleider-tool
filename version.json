@@ -1,15 +1,17 @@
 {
-  "version": "1.0.12",
+  "version": "1.0.13",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "e219fb028b5fe8c207f9b3dfd1a3c316d39ab736335d79322c644ac103cf1279",
+  "sha256": "2ddadb46cbaf0ba6102b0e600be50a1142f33c7f573815f454ff5929c346f49a",
   "notizen": [
-    "Tool und Excel-Datei liegen immer im gleichen Ordner: Beim ersten Start einmal den Tool-Ordner auswählen; das Tool öffnet die Excel-Datei darin und speichert immer dorthin (Name: Arbeitskleider-Datenbank.xlsx). Liegt noch keine Excel-Datei im Ordner, wird sie auf Wunsch dort angelegt.",
-    "Alle Personen mit Zugriff auf den Ordner (z. B. OneDrive-Teamordner oder Netzlaufwerk) wählen einmal denselben Ordner und arbeiten danach mit derselben Excel-Datei.",
-    "Bei jedem Start bestätigt man den Ordner-Zugriff mit einem Klick (Chrome fragt nach). Bis dahin erscheint ein Hinweis mit Knopf «Ordner verbinden».",
-    "«Sicherungskopie im Ordner speichern» legt eine Kopie mit Datum neben der Excel-Datei ab.",
-    "Bestellen: Umschalter «Bestellen für» Mitarbeiter oder Lager. Lagerbestellungen entnehmen nichts aus dem Lager; die Ware kommt nach der Lieferung ins Lager.",
-    "Bestellen: Grösse erscheint automatisch aus dem Mitarbeiterprofil; ohne hinterlegte Grösse zeigt das Feld «Grösse wählen». Ohne Grösse kann keine Position hinzugefügt werden.",
-    "Bestellen: Feld «Länge» entfernt. In PDF-Bestellung und Ausgabeliste erscheint die Spalte Länge nur, wenn noch Längen erfasst sind."
+    "Neu: Zwei Bereiche «Tierpflege & Handwerk» und «Verwaltung & Shop». Umschalter oben in der Seitenleiste; das Tool merkt sich den letzten Bereich.",
+    "Mitarbeiter werden einem Bereich zugewiesen. Zuordnung nach Funktion (einstellbar unter «Daten & Excel» → «Zuordnung Funktionen»): Tierpflege, Handwerker, Elektrotechniker und Elektroniker → Tierpflege & Handwerk; Verwaltung, Shop und Kasse → Verwaltung & Shop. Unbekannte Funktionen kommen zu Tierpflege & Handwerk.",
+    "Mitarbeiterliste, Dashboard, Funktionen-Auswahl und Bestellungen zeigen nur den gewählten Bereich. Im Mitarbeiter-Formular ist der Bereich auswählbar (Vorschlag aus der Funktion).",
+    "Lager bleibt gemeinsam: beide Bereiche sehen und bearbeiten den gleichen Bestand. «Bedarf» zeigt die Aufteilung, z. B. «TP 19 · VW 1».",
+    "Bestellungen (auch Lagerbestellungen) werden nur im bestellenden Bereich angezeigt; Bestellnummern laufen gemeinsam weiter.",
+    "Statistik: Umschalter «Tierpflege», «Verwaltung» oder «Beide».",
+    "Excel: Spalte «Bereich» bei Mitarbeitern, Ausgaben, Bestellungen und Bestellpositionen; Lager mit «Bedarf Tierpflege» und «Bedarf Verwaltung»; neues Blatt «Bereiche» (Zuordnung Funktionen). Bestehende Daten werden beim ersten Start zu Tierpflege & Handwerk.",
+    "PDF-Bestellung und E-Mail-Vorlage: Platzhalter {bereich} und {bereich-kurz}; Standard-Betreff «Bestellung Arbeitskleidung {bereich} Nr. {nr}».",
+    "Name des Programms: «Arbeitskleider Zoo Basel»."
   ]
 }

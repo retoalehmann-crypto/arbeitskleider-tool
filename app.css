@@ -28,6 +28,10 @@ a{color:var(--petrol)}
 .dot{width:9px;height:9px;border-radius:50%;background:#adb5bd;flex:none}
 .dot.ok{background:#4ade80}.dot.warn{background:var(--accent)}.dot.bad{background:#f87171}
 .dbstate .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bsel{display:flex;flex-direction:column;gap:6px;padding:2px 6px 4px}
+.bsel button{text-align:left;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.05);color:#d7e6e5;padding:8px 11px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:500;transition:background .15s,border-color .15s}
+.bsel button:hover{background:rgba(255,255,255,.12)}
+.bsel button.on{background:var(--accent);border-color:var(--accent);color:var(--petrol-darker);font-weight:700;box-shadow:0 0 0 2px rgba(255,199,32,.25)}
 /* Main */
 .main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .topbar{height:60px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:16px;padding:0 24px;flex:none}
