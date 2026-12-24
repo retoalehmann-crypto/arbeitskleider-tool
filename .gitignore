@@ -1,0 +1,15 @@
+# Personendaten und lokale Arbeitsdateien – gehören nicht ins Repository
+data.json
+data.public.json
+*.xlsx
+NOTIZEN.md
+testout/
+merge_lists.py
+merge_result.json
+new_lager*.js
+parse_data.py
+__pycache__/
+dist/
+node_modules/
+tools/package*.json
+tools/node_modules/

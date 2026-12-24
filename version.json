@@ -1,0 +1,13 @@
+{
+  "version": "1.0.0",
+  "datum": "2026-12-24",
+  "datei": "Arbeitskleider-Tool.html",
+  "sha256": "fb13837594a533ec8b9eb16e57cbc51f9d0ad78bc43cb67cecc71b51110f260a",
+  "notizen": [
+    "Lager mit Bestand pro Grösse und Länge, Bestandsänderung mit +/−",
+    "Mindestbestand pro Artikel und Grösse, Warnung und «Fehlende nachbestellen»",
+    "Artikelverwaltung: anlegen, bearbeiten, löschen bzw. archivieren",
+    "Tablet- und Handy-Layout, Menü nur mit einem aktiven Punkt",
+    "Update-Funktion direkt im Tool"
+  ]
+}

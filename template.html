@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arbeitskleider Tierpflege – Zoo Basel</title>
+<script>__UPDATE__</script>
+<style>__CSS__</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar" id="side">
+    <div class="brand"><div class="zoo">ZOO <span>BASEL</span></div><div class="sub">Arbeitskleider · Tierpflege</div></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <div class="dbstate" id="dbState"></div>
+      <button class="btn sm" id="btnSave" data-act="save-top" style="justify-content:center">In Excel speichern</button>
+    <div class="verline"><span>Version <b>__VERSION__</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
+    </div>
+  </aside>
+  <main class="main" id="main">
+    <header class="topbar"><h1 id="title"></h1><div class="spacer"></div><div class="save-state" id="saveState"></div><button class="btn primary sm" id="btnSaveTop" data-act="save-top">Speichern</button></header>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+<div id="toasts"></div>
+<script>__LIBS__</script>
+<script>window.START_DATA=__DATA__;</script>
+<script>(function(){
+__CORE__
+if (window.__UPDATING) { if (window.__UPDATING !== APP_VERSION || window.__ZB_STARTED) return; window.__ZB_STARTED = 1; } /* veraltete Instanz nach einem Update nicht starten */
+__UI__
+__EXPORTS__
+})();</script>
+</body>
+</html>

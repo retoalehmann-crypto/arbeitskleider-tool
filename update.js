@@ -1,0 +1,150 @@
+/* ---------- Update-Modul ----------
+   Bewusst unabhängig von core.js/ui.js, damit es über alle Versionen hinweg gleich funktioniert.
+   Ablauf: version.json von GitHub laden -> Version vergleichen -> neue HTML laden,
+   Prüfsumme und Skript-Syntax kontrollieren -> komprimiert in localStorage ablegen -> Seite neu laden.
+   Beim Laden schreibt dieses Skript (läuft als erstes, noch im <head>) die neue Version, bevor
+   ein anderes Skript läuft. So existieren nie zwei Programmversionen im gleichen Kontext.
+   Die Daten liegen in localStorage / IndexedDB und in der Excel-Datei und bleiben erhalten.
+   Schlägt der Start der neuen Version fehl, kann die vorherige Version wiederhergestellt werden. */
+(function () {
+  const REPO = 'retoalehmann-crypto/arbeitskleider-tool', BRANCH = 'main', DATEI = 'Arbeitskleider-Tool.html';
+  const RAW = `https://raw.githubusercontent.com/${REPO}/${BRANCH}/`;
+  const ghUrl = p => RAW + p.split('/').map(encodeURIComponent).join('/');
+  const K_AUTO = 'zb_akl_autoupd', K_LAST = 'zb_akl_updlast', K_TRY = 'zb_akl_updtry', K_SHOWN = 'zb_akl_updshown',
+    K_NEXT = 'zb_akl_updnext', K_PREV = 'zb_akl_updprev';
+  const cur = () => (typeof APP_VERSION !== 'undefined' ? APP_VERSION : '0.0.0');
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del: k => { try { localStorage.removeItem(k); } catch (e) { } } };
+  const LZ = (typeof LZString !== 'undefined') ? LZString : null;
+  /* Alle Ereignis-Listener und Timer dieses Kontexts mitschreiben, damit die vorherige Version
+     vor dem Ersetzen sauber entfernt werden kann. Chrome setzt den Skript-Kontext nach document.open
+     nicht neu; deshalb liegen Liste und Patches global (lauf-übergreifend, nur einmal installiert). */
+  if (!window.__zbUpdTrack) {
+    const ET = EventTarget.prototype, W = window;
+    const reg = W.__zbUpdReg = [], timers = W.__zbUpdTimers = new Set();
+    const _add = ET.addEventListener, _rem = ET.removeEventListener;
+    const _st = W.setTimeout, _si = W.setInterval, _ct = W.clearTimeout, _ci = W.clearInterval;
+    ET.addEventListener = function (t, f, o) { if (f && (this === document || this === window)) reg.push([this, t, f, o]); return _add.call(this, t, f, o); };
+    ET.removeEventListener = function (t, f, o) { for (let i = reg.length - 1; i >= 0; i--) { const r = reg[i]; if (r[0] === this && r[1] === t && r[2] === f) reg.splice(i, 1); } return _rem.call(this, t, f, o); };
+    W.setTimeout = function (f, d, ...a) { const id = _st.call(W, f, d, ...a); timers.add(id); return id; };
+    W.setInterval = function (f, d, ...a) { const id = _si.call(W, f, d, ...a); timers.add(id); return id; };
+    W.clearTimeout = function (id) { timers.delete(id); return _ct.call(W, id); };
+    W.clearInterval = function (id) { timers.delete(id); return _ci.call(W, id); };
+    W.__zbUpdPurge = function () {
+      timers.forEach(id => { try { _ci.call(W, id); _ct.call(W, id); } catch (e) { } }); timers.clear();
+      reg.forEach(r => { try { _rem.call(r[0], r[1], r[2], r[3]); } catch (e) { } }); reg.length = 0;
+    };
+    W.__zbUpdTrack = 1;
+  }
+  const purge = window.__zbUpdPurge;
+
+  /* Vorbereitete Version schreiben (läuft beim Laden im <head>, vor allen anderen Skripten) */
+  (function prepare() {
+    const s = ls.get(K_NEXT); if (!s || !LZ) return;
+    ls.del(K_NEXT);
+    const i = s.indexOf('|'), ver = s.slice(0, i);
+    let html = ''; try { html = LZ.decompressFromUTF16(s.slice(i + 1)) || ''; } catch (e) { }
+    if (ver && /^<!doctype html/i.test(html.trim())) {
+      purge();                 // alte App: Handler und Timer entfernen
+      window.__UPDATING = ver; window.__ZB_STARTED = 0; // nur die Instanz mit dieser Version startet (siehe Template-Guard)
+      document.open(); document.write(html); document.close();
+    }
+  })();
+
+  function cmp(a, b) {
+    const pa = String(a).split('-')[0].split('.').map(Number), pb = String(b).split('-')[0].split('.').map(Number);
+    for (let i = 0; i < 3; i++) { const x = pa[i] || 0, y = pb[i] || 0; if (x !== y) return x - y; }
+    return 0;
+  }
+  async function txt(url) {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), 25000);
+    try {
+      const r = await fetch(url, { cache: 'no-store', signal: c.signal });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.text();
+    } catch (e) {
+      if (navigator.onLine === false) throw new Error('Keine Internetverbindung – GitHub nicht erreichbar.');
+      if (e.name === 'AbortError') throw new Error('Zeitüberschreitung – GitHub antwortet nicht.');
+      throw new Error('GitHub nicht erreichbar (' + (e.message || e) + ').');
+    } finally { clearTimeout(t); }
+  }
+  async function sha256(s) {
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  function syntaxOk(html) {
+    const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/g; let m;
+    while ((m = re.exec(html))) {
+      if (/\bsrc\s*=/i.test(m[1])) continue;
+      if (/\btype\s*=\s*["']?(?!text\/javascript|module)/i.test(m[1])) continue;
+      if (!m[2].trim()) continue;
+      try { new Function(m[2]); } catch (e) { return 'Die neue Version ist fehlerhaft (Syntaxfehler im Skript: ' + e.message + '). Das Update wurde nicht installiert.'; }
+    }
+    return '';
+  }
+  async function check() {
+    const j = JSON.parse(await txt(ghUrl('version.json') + '?t=' + Date.now()));
+    if (!j || !j.version) throw new Error('Update-Information auf GitHub ist ungültig.');
+    try { localStorage.setItem(K_LAST, Date.now()); } catch (e) { }
+    j.aktuell = cur(); j.neu = cmp(j.version, cur()) > 0;
+    return j;
+  }
+  async function install(j) {
+    let html = '';
+    for (let versuch = 0; versuch < 2; versuch++) {
+      html = await txt(ghUrl(j.datei || DATEI) + '?v=' + encodeURIComponent(j.version) + (versuch ? '&r=' + Date.now() : ''));
+      if (!j.sha256) break;
+      const h = await sha256(html);
+      if (h === String(j.sha256).toLowerCase()) break;
+      if (versuch) throw new Error('Prüfsumme stimmt nicht – der Download ist unvollständig. Bitte nochmals versuchen.');
+      await new Promise(r => setTimeout(r, 4000)); // GitHub-Cache kann gerade noch die vorige Datei liefern
+    }
+    if (!/^<!doctype html/i.test(html.trim()) || html.indexOf('zb_akl_state_v1') < 0) throw new Error('Die heruntergeladene Datei ist ungültig. Update abgebrochen.');
+    const se = syntaxOk(html); if (se) throw se;
+    if (!LZ) throw new Error('Update-Komponente fehlt. Update abgebrochen.');
+    const aktuell = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    ls.del(K_PREV);
+    if (!ls.set(K_PREV, cur() + '|' + LZ.compressToUTF16(aktuell))) { ls.del(K_PREV); throw new Error('Zu wenig Speicher im Browser, um das Update vorzubereiten.'); }
+    if (!ls.set(K_NEXT, String(j.version) + '|' + LZ.compressToUTF16(html))) { ls.del(K_NEXT); throw new Error('Zu wenig Speicher im Browser, um das Update vorzubereiten.'); }
+    ls.set(K_TRY, String(j.version));
+    setTimeout(() => location.reload(), 60);
+  }
+  function restorePrev() {
+    const s = ls.get(K_PREV);
+    if (!s) throw new Error('Die vorherige Version ist nicht gespeichert.');
+    if (!ls.set(K_NEXT, s)) throw new Error('Zu wenig Speicher im Browser.');
+    ls.del(K_PREV); ls.del(K_TRY);
+    setTimeout(() => location.reload(), 60);
+  }
+  function failBox(msg) {
+    if (document.getElementById('updFail')) return;
+    const d = document.createElement('div'); d.id = 'updFail';
+    d.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);max-width:92vw;background:#fff;border:1px solid #e5b4b4;border-left:4px solid #c0392b;border-radius:8px;box-shadow:0 8px 30px rgba(0,0,0,.18);padding:14px 16px;font:14px/1.45 system-ui,sans-serif;color:#222;z-index:99999;display:flex;gap:12px;align-items:center;flex-wrap:wrap';
+    const t = document.createElement('div'); t.style.cssText = 'flex:1;min-width:200px'; t.innerHTML = '<b>Die neue Version hat ein Problem gemeldet.</b><br><span style="color:#666;font-size:12.5px"></span>';
+    t.querySelector('span').textContent = String(msg || '').slice(0, 200);
+    const b = document.createElement('button'); b.textContent = 'Vorherige Version wiederherstellen';
+    b.style.cssText = 'background:#005C59;color:#fff;border:0;border-radius:6px;padding:8px 12px;font:600 13px system-ui,sans-serif;cursor:pointer';
+    b.onclick = () => { try { restorePrev(); b.textContent = 'Wird wiederhergestellt …'; } catch (e) { t.querySelector('span').textContent = e.message; } };
+    const x = document.createElement('button'); x.textContent = '×'; x.title = 'Schliessen';
+    x.style.cssText = 'background:none;border:0;font-size:20px;cursor:pointer;color:#888'; x.onclick = () => d.remove();
+    d.append(t, b, x); (document.body || document.documentElement).appendChild(d);
+  }
+  function updTrying() { try { return localStorage.getItem(K_TRY); } catch (e) { return null; } }
+
+  window.UPDATER = {
+    check, install, restorePrev, cmp, ver: cur, repo: REPO,
+    autoEnabled() { try { return localStorage.getItem(K_AUTO) !== '0'; } catch (e) { return true; } },
+    setAuto(on) { try { localStorage.setItem(K_AUTO, on ? '1' : '0'); } catch (e) { } },
+    lastCheck() { try { return Number(localStorage.getItem(K_LAST) || 0); } catch (e) { return 0; } },
+    /* von der App nach erfolgreichem Start aufgerufen */
+    ok() { if (updTrying()) { try { localStorage.removeItem(K_TRY); } catch (e) { } } },
+    trying: updTrying
+  };
+
+  if (updTrying()) {
+    let oks = false;
+    window.addEventListener('error', e => { if (!oks) failBox(e.message); }, true);
+    window.addEventListener('unhandledrejection', e => { if (!oks) failBox(e.reason && (e.reason.message || e.reason)); });
+    setTimeout(() => { if (!oks) failBox('Die Oberfläche ist nach dem Update nicht gestartet.'); }, 10000);
+    const origOk = window.UPDATER.ok; window.UPDATER.ok = () => { oks = true; origOk(); };
+  }
+})();

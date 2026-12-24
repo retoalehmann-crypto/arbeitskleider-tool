@@ -1,0 +1,5 @@
+Lager mit Bestand pro Grösse und Länge, Bestandsänderung mit +/−
+Mindestbestand pro Artikel und Grösse, Warnung und «Fehlende nachbestellen»
+Artikelverwaltung: anlegen, bearbeiten, löschen bzw. archivieren
+Tablet- und Handy-Layout, Menü nur mit einem aktiven Punkt
+Update-Funktion direkt im Tool
