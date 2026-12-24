@@ -5,12 +5,13 @@
    Beim Laden schreibt dieses Skript (läuft als erstes, noch im <head>) die neue Version, bevor
    ein anderes Skript läuft. So existieren nie zwei Programmversionen im gleichen Kontext.
 
-   Dauerhaftigkeit: Nach einem erfolgreichen Update legt ok() die laufende Version als "installierte
-   Version" (zb_akl_updinst) im Browser ab. Beim nächsten Start schreibt dieses Skript diese Version,
-   sobald sie neuer ist als die Programmdatei selbst (Version aus <meta name="zb-version">). So bleibt
-   ein Update auch nach dem Schliessen des Tools erhalten, ohne dass die Datei ersetzt werden muss.
-   Wird die Programmdatei (z. B. die Desktop-Verknüpfung) später mit einer neuen Version ersetzt,
-   gewinnt automatisch die Datei und die installierte Kopie wird entfernt.
+   Dauerhaftigkeit: Nach einem erfolgreichen Update legt ok() die laufende Version im Browser ab –
+   als "installierte Version" (zb_akl_updinst) und zusätzlich als "nächste Version" (zb_akl_updnext).
+   Beim nächsten Start schreibt dieses Skript diese Version, sobald sie neuer ist als die Programmdatei
+   selbst (Version aus <meta name="zb-version">). Der zweite Schlüssel wird auch von älteren
+   Programmdateien (vor 1.0.10) beim Start ausgewertet, daher bleibt das Update auch mit einer älteren
+   Datei auf dem PC (z. B. Desktop-Verknüpfung) erhalten. Wird die Programmdatei später mit einer
+   gleich neuen oder neueren Version ersetzt, gewinnt die Datei und die gespeicherten Kopien werden entfernt.
 
    Die Daten liegen in localStorage / IndexedDB und in der Excel-Datei und bleiben erhalten.
    Schlägt der Start der neuen Version fehl, kann die vorherige Version wiederhergestellt werden. */
@@ -56,7 +57,9 @@
     return 0;
   }
   function splitInst(s) { const i = String(s || '').indexOf('|'); return i < 0 ? ['', ''] : [String(s).slice(0, i), String(s).slice(i + 1)]; }
+  let booted = false;        // pro Laden höchstens einmal neu schreiben (keine Endlosschleife)
   function writeDoc(html, ver) {
+    if (booted) return; booted = true;
     purge();                 // alte App: Handler und Timer entfernen
     window.__UPDATING = ver; window.__ZB_STARTED = 0; // nur die Instanz mit dieser Version startet (siehe Template-Guard)
     document.open(); document.write(html); document.close();
@@ -79,6 +82,8 @@
     const inst = ls.get(K_INST);
     if (!inst) return;
     const [iver, iz] = splitInst(inst);
+    /* Läuft diese gespeicherte Version gerade schon (wir wurden daraus gestartet)? Dann nichts tun. */
+    if (BOOT_FROM && iver && FILE_VER && cmp(iver, FILE_VER) === 0) return;
     /* Datei ist gleich neu oder neuer (z. B. neu ersetzt) oder unbekannt -> installierte Kopie nicht mehr nötig */
     if (!iver || !FILE_VER || cmp(iver, FILE_VER) <= 0) { ls.del(K_INST); return; }
     let ihtml = ''; try { ihtml = LZ.decompressFromUTF16(iz) || ''; } catch (e) { }
@@ -97,12 +102,21 @@
   /* ver: laufende Version (window.__UPDATING ist gesetzt, wenn eine vorbereitete Version gestartet wurde) */
   function persistInstalled(ver) {
     ver = String(ver || window.__UPDATING || (typeof APP_VERSION !== 'undefined' ? APP_VERSION : ''));
-    if (!ver || !BOOT_FROM || cmp(ver, BOOT_FROM) <= 0) return false;  // Datei ist gleich neu – nichts zu tun
-    if (!LZ) return false;
+    if (!ver || !LZ) return false;
+    const fv = bootFileVer();
+    if (cmp(ver, fv) <= 0) {              // Programmdatei ist gleich neu oder neuer -> gespeicherte Kopien entfernen
+      const [iv] = splitInst(ls.get(K_INST)); if (!iv || cmp(iv, fv) <= 0) ls.del(K_INST);
+      const [nv] = splitInst(ls.get(K_NEXT)); if (!nv || cmp(nv, fv) <= 0) ls.del(K_NEXT);
+      return false;
+    }
     ls.del(K_PREV);                       // Sicherungskopie der Vorgängerversion nicht mehr nötig -> Platz freigeben
     const z = LZ.compressToUTF16(cleanHtml());
     const ok = ls.set(K_INST, ver + '|' + z);
-    window.__zbInstInfo = { ok, ver, chars: z.length };
+    /* Zusätzlich als "nächste Version" ablegen: Programmdateien vor Version 1.0.10 kennen die installierte
+       Version nicht, werten aber diesen Schlüssel beim Start aus. So bleibt das Update auch dann erhalten,
+       wenn die Desktop-Datei noch die ältere Version ist. */
+    const okNext = ls.set(K_NEXT, ver + '|' + z);
+    window.__zbInstInfo = { ok, okNext, ver, fileVer: fv, chars: z.length };
     return ok;
   }
 
@@ -191,7 +205,7 @@
     /* laufende Version ist neuer als die Programmdatei -> die Datei auf dem PC lohnt sich zu aktualisieren */
     fileOutdated() { const f = bootFileVer(); return !!f && cmp(cur(), f) > 0; },
     currentHtml: cleanHtml,
-    installedVer() { try { return splitInst(ls.get(K_INST))[0]; } catch (e) { return ''; } },
+    installedVer() { try { const a = splitInst(ls.get(K_INST))[0], b = splitInst(ls.get(K_NEXT))[0]; return cmp(b, a) > 0 ? b : a; } catch (e) { return ''; } },
     /* von der App nach erfolgreichem Start aufgerufen */
     /* verzögert ausführen: init() läuft noch innerhalb der IIFE, in der APP_VERSION nur lokal bekannt ist;
        so wird der Start nicht durch die Komprimierung gebremst und das fertig aufgebaute Dokument gesichert */

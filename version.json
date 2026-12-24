@@ -1,14 +1,12 @@
 {
-  "version": "1.0.10",
+  "version": "1.0.11",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "ff4664c7b92a778fc7d7fc45b308ad956db74bba166fb0bb9b85123630008ea1",
+  "sha256": "64d30e4ab2d7f407e2b95f2e716e434eb5bed1b386c29ed46dffe919a5980d61",
   "notizen": [
-    "Updates bleiben nach dem Schliessen und erneuten Starten des Tools erhalten (neue Version wird dauerhaft im Browser gespeichert und automatisch gestartet).",
-    "Programm-Update: Anzeige der Version der Programmdatei auf dem PC; Knopf «Programmdatei auf dem PC aktualisieren», falls die Datei älter ist als die laufende Version.",
-    "Bestellungen: Knöpfe «Bestellung» (Lieferant) und «Ausgabe» (Mitarbeiter) mit eigenen Symbolen; nur wenn die Bestellung entsprechende Positionen enthält.",
-    "Daten & Excel: Speicherort der Arbeitskleider-Datenbank wird angezeigt (Dateiname, Ordner, Grösse, Änderungsdatum); Ordner einmal eintragen, wird in der Excel gespeichert.",
-    "Mitarbeiterprofil: Kleidergrössen zeigt nur noch Artikel mit hinterlegter Grösse; Umschalter «Alle Artikel anzeigen».",
-    "Seitenleiste: überflüssiger Speichern-Knopf unten links entfernt; Status der Excel-Datei ist anklickbar."
+    "Update bleibt jetzt auch dann erhalten, wenn die Programmdatei auf dem PC noch eine ältere Version ist (z. B. die Verknüpfung auf dem Desktop): Die installierte Version wird zusätzlich so gespeichert, dass auch ältere Programmdateien sie beim Start automatisch laden.",
+    "Ersetzt man die Programmdatei später mit einer gleich neuen oder neueren Version, gewinnt die Datei; die gespeicherte Kopie wird entfernt.",
+    "Schutz gegen mehrfaches Neuladen beim Start.",
+    "Programm-Update: Ältere Programmdateien ohne Versionsangabe werden als «älter als 1.0.10» angezeigt."
   ]
 }

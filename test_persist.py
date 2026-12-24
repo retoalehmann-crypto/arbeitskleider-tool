@@ -1,4 +1,4 @@
-"""Tests für v1.0.10:
+"""Tests für v1.0.10/v1.0.11:
    1) Update bleibt nach dem Schliessen des Tools erhalten (persistentes Chrome-Profil, Datei = alte Version)
    2) Programmdatei-Version / fileOutdated / currentHtml
    3) Kein weisser Speichern-Knopf mehr unten links
@@ -18,7 +18,7 @@ PROFILE = OUT / 'profil_test'
 subprocess.run([sys.executable, str(D / 'build.py'), '--public'], capture_output=True, check=True)
 ORIG = DIST.read_text(encoding='utf-8')
 BASE_VER = re.search(r"APP_VERSION = '([^']+)'", ORIG).group(1)
-assert BASE_VER == '1.0.10', BASE_VER
+assert BASE_VER == '1.0.11', BASE_VER
 res = {}
 
 
@@ -50,12 +50,12 @@ class Mock:
         else: await route.continue_()
 
 
-H11 = build('1.0.11')
-H12 = build('1.0.12')
+H11 = build('1.0.12')
+H12 = build('1.0.13')
 DIST.write_text(ORIG, encoding='utf-8')
-F_ORIG = D / 'testout' / 'datei_1.0.10.html'; F_ORIG.write_text(ORIG, encoding='utf-8')
-F_11 = D / 'testout' / 'datei_1.0.11.html'; F_11.write_text(H11, encoding='utf-8')
-F_12 = D / 'testout' / 'datei_1.0.12.html'; F_12.write_text(H12, encoding='utf-8')
+F_ORIG = D / 'testout' / 'datei_1.0.10.html'; F_ORIG.write_text(subprocess.check_output(['git', 'show', 'HEAD:Arbeitskleider-Tool.html'], cwd=D).decode('utf-8'), encoding='utf-8')
+F_11 = D / 'testout' / 'datei_1.0.12.html'; F_11.write_text(H11, encoding='utf-8')
+F_12 = D / 'testout' / 'datei_1.0.13.html'; F_12.write_text(H12, encoding='utf-8')
 
 
 async def start(p, file, mock=None):
@@ -65,7 +65,7 @@ async def start(p, file, mock=None):
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     if mock: await pg.route('https://raw.githubusercontent.com/**', mock.handle)
-    await pg.goto('file://' + str(file)); await pg.wait_for_timeout(900)
+    await pg.goto('file://' + str(file), wait_until='commit'); await pg.wait_for_timeout(900)
     if await pg.locator('[data-act=welcome-new]').count():
         await pg.click('[data-act=welcome-new]'); await pg.wait_for_timeout(500)
     return ctx, pg, errs
@@ -79,7 +79,7 @@ async def reopen(p, ctx, file, mock=None):
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     if mock: await pg.route('https://raw.githubusercontent.com/**', mock.handle)
-    await pg.goto('file://' + str(file)); await pg.wait_for_timeout(900)
+    await pg.goto('file://' + str(file), wait_until='commit'); await pg.wait_for_timeout(900)
     return ctx, pg, errs
 
 
@@ -96,8 +96,8 @@ async def wait_ver(pg, want, timeout=25):
 
 async def main():
     async with async_playwright() as p:
-        # ---------- 1) Update bleibt nach Schliessen erhalten ----------
-        m = Mock(H11, '1.0.11')
+        # ---------- 1) Update bleibt nach Schliessen erhalten (Datei = echte v1.0.10 ohne eigene Speicherung) ----------
+        m = Mock(ORIG, '1.0.11')
         ctx, pg, errs = await start(p, F_ORIG, m)
         v0 = await pg.evaluate('APP_VERSION')
         await pg.click('.side-foot [data-act=upd-check]'); await pg.wait_for_timeout(2500)
@@ -105,18 +105,18 @@ async def main():
             await pg.click('[data-act=upd-install]')
         await wait_ver(pg, '1.0.11')
         v1 = await pg.evaluate('APP_VERSION')
-        inst = await pg.evaluate("()=>({diag:window.__zbInstInfo||null, inst:!!localStorage.getItem('zb_akl_updinst'), idb:!!window.indexedDB})")
+        inst = await pg.evaluate("()=>({diag:window.__zbInstInfo||null, inst:!!localStorage.getItem('zb_akl_updinst'), nxt:!!localStorage.getItem('zb_akl_updnext'), idb:!!window.indexedDB})")
         await ctx.close()
         # erneut öffnen mit ALTER Datei (Desktop-Verknüpfung) – ohne Mock (offline)
         ctx = await p.chromium.launch_persistent_context(str(PROFILE), viewport={'width': 1360, 'height': 900})
         pg = ctx.pages[0] if ctx.pages else await ctx.new_page()
         e2 = []; pg.on('pageerror', lambda e: e2.append(str(e)))
-        await pg.goto('file://' + str(F_ORIG)); await pg.wait_for_timeout(1200)
+        await pg.goto('file://' + str(F_ORIG), wait_until='commit'); await pg.wait_for_timeout(1200)
         v2 = await pg.evaluate('APP_VERSION')
         fv = await pg.evaluate('UPDATER.fileVer()')
         fo = await pg.evaluate('UPDATER.fileOutdated()')
         cur = await pg.evaluate("()=>UPDATER.currentHtml().indexOf('zb-version\" content=\"1.0.11')>=0")
-        res['1 update'] = v0 == '1.0.10' and v1 == '1.0.11'
+        res['1 update'] = v0 == '1.0.10' and v1 == '1.0.11' and inst['nxt']
         res['1 nach schliessen 1.0.11'] = v2 == '1.0.11' and not e2
         res['1 dateiversion/outdated'] = fv == '1.0.10' and fo is True and cur
         print('1:', v0, v1, 'inst:', inst, '-> nach Neustart mit Datei 1.0.10:', v2, 'Dateiver:', fv, 'veraltet:', fo, 'currentHtml 1.0.11:', cur, e2)
@@ -129,22 +129,22 @@ async def main():
         # ---------- 2) Datei ersetzt (1.0.11) -> Datei gewinnt, installierte Kopie entfernt ----------
         ctx, pg, errs = await reopen(p, ctx, F_11)
         v3 = await pg.evaluate('APP_VERSION')
-        k3 = await pg.evaluate("()=>localStorage.getItem('zb_akl_updinst')")
+        k3 = await pg.evaluate("()=>[localStorage.getItem('zb_akl_updinst'),localStorage.getItem('zb_akl_updnext')]")
         await ctx.close()
         ctx, pg, errs = await reopen(p, ctx, F_12)
         v4 = await pg.evaluate('APP_VERSION')
-        res['2 datei ersetzt'] = v3 == '1.0.11' and k3 is None and v4 == '1.0.12' and not errs
-        print('2: Datei 1.0.11 ->', v3, 'K_INST entfernt:', k3 is None, 'Datei 1.0.12 ->', v4, errs)
-        # ---------- 3) Datei 1.0.11 + Update auf 1.0.12 -> dauerhaft ----------
-        m = Mock(H12, '1.0.12')
+        res['2 datei ersetzt'] = v3 == '1.0.12' and k3 == [None, None] and v4 == '1.0.13' and not errs
+        print('2: Datei 1.0.12 ->', v3, 'K_INST/K_NEXT entfernt:', k3, 'Datei 1.0.13 ->', v4, errs)
+        # ---------- 3) Datei 1.0.12 + Update auf 1.0.13 -> dauerhaft ----------
+        m = Mock(H12, '1.0.13')
         ctx, pg, errs = await reopen(p, ctx, F_11, m)
         await pg.click('.side-foot [data-act=upd-check]'); await pg.wait_for_timeout(2500)
         if await pg.locator('[data-act=upd-install]').count(): await pg.click('[data-act=upd-install]')
-        await wait_ver(pg, '1.0.12'); v5 = await pg.evaluate('APP_VERSION')
+        await wait_ver(pg, '1.0.13'); v5 = await pg.evaluate('APP_VERSION')
         ctx, pg, errs = await reopen(p, ctx, F_11)
         v6 = await pg.evaluate('APP_VERSION')
-        res['3 dauerhaft'] = v5 == '1.0.12' and v6 == '1.0.12' and not errs
-        print('3: Update 1.0.11->', v5, 'nach Neustart mit Datei 1.0.11:', v6, errs)
+        res['3 dauerhaft'] = v5 == '1.0.13' and v6 == '1.0.13' and not errs
+        print('3: Update 1.0.12->', v5, 'nach Neustart mit Datei 1.0.12:', v6, errs)
 
         # ---------- 4) UI-Prüfungen mit echten Daten ----------
         db_b64 = base64.b64encode(DB.read_bytes()).decode('ascii')

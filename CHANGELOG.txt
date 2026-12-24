@@ -1,3 +1,9 @@
+## 1.0.11
+- Update bleibt jetzt auch dann erhalten, wenn die Programmdatei auf dem PC noch eine ältere Version ist (z. B. die Verknüpfung auf dem Desktop): Die installierte Version wird zusätzlich so gespeichert, dass auch ältere Programmdateien sie beim Start automatisch laden.
+- Ersetzt man die Programmdatei später mit einer gleich neuen oder neueren Version, gewinnt die Datei; die gespeicherte Kopie wird entfernt.
+- Schutz gegen mehrfaches Neuladen beim Start.
+- Programm-Update: Ältere Programmdateien ohne Versionsangabe werden als «älter als 1.0.10» angezeigt.
+
 ## 1.0.10
 - Updates bleiben nach dem Schliessen und erneuten Starten des Tools erhalten (neue Version wird dauerhaft im Browser gespeichert und automatisch gestartet).
 - Programm-Update: Anzeige der Version der Programmdatei auf dem PC; Knopf «Programmdatei auf dem PC aktualisieren», falls die Datei älter ist als die laufende Version.
