@@ -1,3 +1,6 @@
+## 1.0.8
+- Artikel: Bei der Umstellung der Stretchhose auf «ohne Länge» bleibt die eigene Grössenliste erhalten. Die Startliste enthält zusätzlich die Grössen 120, 160 und 208.
+
 ## 1.0.7
 - Artikel: «AllroundWork. Stretchhose» hat jetzt nur noch eine Grösse (44–62, Inch-Grössen) ohne Länge, wie die Shorts. Kurz / Standard / Lang entfällt.
 - Bestehende Längenangaben der Stretchhose werden beim Laden automatisch zusammengeführt: Lagerbestand je Grösse wird summiert, Mindestbestände zusammengezählt, bei Mitarbeitern wird nur noch die Grösse gespeichert.

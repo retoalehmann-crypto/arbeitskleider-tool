@@ -1,11 +1,9 @@
 {
-  "version": "1.0.7",
+  "version": "1.0.8",
   "datum": "2026-12-24",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "7bf422d3b32d82084e1b9ae7098299bdfe681af2b8ed4b212e398cb247966494",
+  "sha256": "ac9a30c36ed6a699b2b07b2499f5f464d61d6648487f81733aea1b1fb14354b8",
   "notizen": [
-    "Artikel: «AllroundWork. Stretchhose» hat jetzt nur noch eine Grösse (44–62, Inch-Grössen) ohne Länge, wie die Shorts. Kurz / Standard / Lang entfällt.",
-    "Bestehende Längenangaben der Stretchhose werden beim Laden automatisch zusammengeführt: Lagerbestand je Grösse wird summiert, Mindestbestände zusammengezählt, bei Mitarbeitern wird nur noch die Grösse gespeichert.",
-    "Artikel-Formular: neuer Grössentyp «Hose ohne Länge (44–62)»."
+    "Artikel: Bei der Umstellung der Stretchhose auf «ohne Länge» bleibt die eigene Grössenliste erhalten. Die Startliste enthält zusätzlich die Grössen 120, 160 und 208."
   ]
 }

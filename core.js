@@ -3,7 +3,7 @@
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.7', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.8', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -298,7 +298,7 @@ async function importWorkbook(buf) {
   const ov = wb.getWorksheet('Übersicht');
   if (ov) { ov.eachRow(row => { const k = String(cellVal(row.getCell(1).value)), v = String(cellVal(row.getCell(2).value)); if (k === 'Gelöschte Standardartikel') s.meta.geloescht = v.split(',').map(x => x.trim()).filter(Boolean); else if (k === 'Empfänger E-Mail') s.meta.org.empfaenger = v; if (k === 'Betreff-Vorlage') s.meta.org.betreff = v; if (k === 'Mailtext-Vorlage') s.meta.org.mailtext = v; }); }
   /* fehlende Artikel (neue Artikelcodes in alten DB-Dateien) ergänzen, endgültig gelöschte nicht */
-  START_DATA.artikel.forEach(a => { const x = s.artikel.find(y => y.id === a.id); if (!x) { if (!(s.meta.geloescht || []).includes(a.id)) s.artikel.push({ ...a, aktiv: true }); } else if (x.typ === 'hose' && a.typ && a.typ !== 'hose') { x.typ = a.typ; if (a.groessen) x.groessen = a.groessen; } });
+  START_DATA.artikel.forEach(a => { const x = s.artikel.find(y => y.id === a.id); if (!x) { if (!(s.meta.geloescht || []).includes(a.id)) s.artikel.push({ ...a, aktiv: true }); } else if (x.typ === 'hose' && a.typ && a.typ !== 'hose') x.typ = a.typ; });
   s.zaehler.mitarbeiter = s.mitarbeiter.reduce((a, m) => Math.max(a, parseInt(String(m.id).replace(/\D/g, ''), 10) || 0), 0);
   s.zaehler.bestellung = s.bestellungen.reduce((a, b) => Math.max(a, parseInt(String(b.nr).split('-').pop(), 10) || 0), 0);
   return migrate(s);
