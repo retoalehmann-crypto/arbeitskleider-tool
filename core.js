@@ -3,7 +3,7 @@
 const DB_VERSION = 2;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Tierpflege Zoo Basel';
-const APP_VERSION = '1.0.4', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.5', APP_DATUM = '2026-12-24';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -191,7 +191,7 @@ async function exportWorkbook(state) {
   ov.getCell(13, 1).value = 'Gelöschte Standardartikel'; ov.getCell(13, 1).font = { bold: true }; ov.getCell(13, 2).value = (s.meta.geloescht || []).join(', ');
   let yy = 14;
   ov.getCell(yy++, 1).value = 'Blätter dieser Datenbank'; ov.getCell(yy - 1, 1).font = { bold: true, size: 13, color: { argb: 'FF005C59' } };
-  [['Mitarbeiter', 'Übersicht aller Mitarbeiter mit Grössen pro Artikel (zum Lesen und Drucken).'], ['Grössen', 'Detaildaten: eine Zeile pro Mitarbeiter und Artikel (wird beim Laden verwendet).'], ['Lager', 'Lagerbestand je Artikel, Grösse und Länge inkl. Bedarf und Fehlmenge. Mindestbestände stehen im Blatt Artikel.'],
+  [['Mitarbeiter', 'Übersicht aller Mitarbeiter mit Grössen pro Artikel (zum Lesen und Drucken).'], ['Grössen', 'Detaildaten: eine Zeile pro Mitarbeiter und Artikel (wird beim Laden verwendet).'], ['Lager', 'Lagerbestand je Artikel, Grösse und Länge inkl. Bedarf und fehlenden Stück zum Mindestbestand. Mindestbestände stehen im Blatt Artikel.'],
     ['Ausgaben', 'Chronologisches Protokoll aller Ausgaben an Mitarbeiter.'], ['Bestellungen', 'Bestellungen mit Status und Summen.'], ['Bestellpositionen', 'Alle Positionen der Bestellungen inkl. Mengen aus Lager / Bestellung.'],
     ['Grössenhistorie', 'Protokoll der Grössenänderungen.'], ['Protokoll', 'Änderungsprotokoll des Tools.']].forEach(r => { ov.getCell(yy, 1).value = r[0]; ov.getCell(yy, 1).font = { bold: true }; ov.getCell(yy, 2).value = r[1]; yy++; });
 
@@ -222,8 +222,8 @@ async function exportWorkbook(state) {
 
   /* Lager */
   const lRows = s.lager.slice().sort((a, b) => { const aa = ARTIKEL(a.aid), bb = ARTIKEL(b.aid); if (a.aid !== b.aid) return a.aid.localeCompare(b.aid); return variantCmp(aa || {}, a, b); })
-    .map(l => { const a = ARTIKEL(l.aid) || { name: l.aid, code: '', kategorie: '', schnitt: '' }; const bd = bedarf[lagerKey(l.aid, l.g, l.l)] || 0; return [l.aid, a.name, a.code || '', a.kategorie || '', a.schnitt || '', l.g, l.l || '', l.bestand || 0, bd, Math.max(0, bd - (l.bestand || 0)), bd > (l.bestand || 0) ? 'Bedarf höher als Bestand' : '']; });
-  const lws = sheetFromRows(wb, 'Lager', ['Artikel-ID', 'Artikel', 'Artikelcode', 'Kategorie', 'Schnitt', 'Grösse', 'Länge', 'Bestand', 'Bedarf (aktive MA)', 'Fehlmenge', 'Hinweis'], lRows, [10, 36, 16, 14, 14, 14, 12, 9, 17, 11, 24], { rowStyle: (row) => { const hint = row.getCell(11).value; if (hint) { row.getCell(11).fill = XL_STYLE.bad; row.getCell(11).font = { color: { argb: 'FFC8323C' }, bold: true }; } } });
+    .map(l => { const a = ARTIKEL(l.aid) || { name: l.aid, code: '', kategorie: '', schnitt: '' }; const bd = bedarf[lagerKey(l.aid, l.g, l.l)] || 0; const mdm = mindestGet(a, l.g, l.l); const lowM = mdm > 0 && (l.bestand || 0) < mdm; return [l.aid, a.name, a.code || '', a.kategorie || '', a.schnitt || '', l.g, l.l || '', l.bestand || 0, bd, lowM ? mdm - (l.bestand || 0) : '', lowM ? 'Unter Mindestbestand' : '']; });
+  const lws = sheetFromRows(wb, 'Lager', ['Artikel-ID', 'Artikel', 'Artikelcode', 'Kategorie', 'Schnitt', 'Grösse', 'Länge', 'Bestand', 'Bedarf (aktive MA)', 'Fehlende z. Mindestbest.', 'Hinweis'], lRows, [10, 36, 16, 14, 14, 14, 12, 9, 17, 11, 24], { rowStyle: (row) => { const hint = row.getCell(11).value; if (hint) { row.getCell(11).fill = XL_STYLE.bad; row.getCell(11).font = { color: { argb: 'FFC8323C' }, bold: true }; } } });
   [8, 9, 10].forEach(ci => { lws.getColumn(ci).numFmt = '0'; });
 
   /* Ausgaben */

@@ -115,7 +115,7 @@ function viewDashboard() {
    <div class="kpi"><div class="l">Grössen erfasst</div><div class="v">${zG}</div><div class="s">über ${AKTIVE_ARTIKEL().length} Artikel</div></div>
    <div class="kpi"><div class="l">Lagerbestand</div><div class="v">${bestTotal}</div><div class="s">${S.lager.filter(l => l.bestand > 0).length} Positionen mit Bestand</div></div>
    <div class="kpi ${open.length ? 'warn' : ''}"><div class="l">Offene Bestellungen</div><div class="v">${open.length}</div><div class="s">${S.bestellungen.length} Bestellungen total</div></div>
-   <div class="kpi ${fehl.length ? 'bad' : ''}"><div class="l">Fehlmengen (Bedarf)</div><div class="v">${fehl.length}</div><div class="s">Grössen, für die der Lagerbestand nicht reicht</div></div>
+   <div class="kpi ${fehl.length ? 'warn' : ''}"><div class="l">Bedarf über Lager</div><div class="v">${fehl.length}</div><div class="s">Hinweis für Bestellungen, keine Fehlmenge</div></div>
    <div class="kpi ${ms.length ? 'bad' : ''}"><div class="l">Unter Mindestbestand</div><div class="v">${ms.length}</div><div class="s">${msFehl.length ? msFehl.length + ' Grössen nachbestellen' : (ms.length ? 'bereits bestellt' : 'Mindestbestände eingehalten')}</div></div>
   </div>
   <div class="grid cols2">
@@ -329,21 +329,20 @@ function viewLager() {
     const vars = lagerVarianten(a, bd);
     const total = artikelBestand(a.id);
     const perG = {}; vars.forEach(v => { perG[v.g] = (perG[v.g] || 0) + lagerBestand(a.id, v.g, v.l); });
-    const bedarfFehl = vars.some(v => (bd[lagerKey(a.id, v.g, v.l)] || 0) > lagerBestand(a.id, v.g, v.l));
     const mine = ms.filter(x => x.a.id === a.id);
     const m = mine.length > 0;
     const open = UI.lagOpen.has(a.id);
-    if (UI.lagWarnOnly && !bedarfFehl && !m) return '';
-    if (bedarfFehl || m) warnCount++;
+    if (UI.lagWarnOnly && !m) return '';
+    if (m) warnCount++;
     const chips = Object.entries(perG).sort((x, y) => variantCmp(a, { g: x[0], l: '' }, { g: y[0], l: '' })).map(([g, n]) => `<span class="gchip ${n ? '' : 'zero'}" title="Bestand Grösse ${esc(g)}"><b>${n}</b> ${esc(g === 'Einheitsgrösse' ? 'Einh.' : g)}</span>`).join('');
-    const vari = vars.map(v => { const id = lagerKey(a.id, v.g, v.l); const best = lagerBestand(a.id, v.g, v.l); const b = bd[id] || 0; const lowB = b > best; const md = mindestGet(a, v.g, v.l); const lowM = md > 0 && best < md;
+    const vari = vars.map(v => { const id = lagerKey(a.id, v.g, v.l); const best = lagerBestand(a.id, v.g, v.l); const b = bd[id] || 0; const md = mindestGet(a, v.g, v.l); const lowM = md > 0 && best < md; const fehlM = lowM ? md - best : 0;
       const gtxt = v.g === 'Einheitsgrösse' ? 'Einheitsgrösse' : (sm && v.l ? v.g + ' ' + v.l : v.g);
       const btnIssue = `<button class="btn sm" data-act="lag-issue" data-id="${esc(id)}" title="An Mitarbeiter ausgeben" ${best ? '' : 'disabled'}>${ic('user')}</button>`, btnMove = `<button class="btn sm" data-act="lag-move" data-id="${esc(id)}" title="Ein-/Ausgang erfassen">${ic('edit')}</button>`;
-      if (sm) return `<tr class="sub"><td colspan="${spanAll}" class="msub"><span class="chip ${best ? '' : 'empty'}">${esc(gtxt)}</span><span class="st"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b>${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span><span class="mindlbl">${md ? `<span class="mdcell ${lowM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? ' – es fehlen ' + (md - best) + ' Stk' : ''}">${md}</span>` : '<span class="muted">Mind. –</span>'}</span>${lowB ? `<span class="fl" title="Fehlmenge (Bedarf minus Bestand)">${b - best} fehlt</span>` : ''}<span class="sp"></span><span class="nw">${btnIssue}${btnMove}</span></td></tr>`;
+      if (sm) return `<tr class="sub"><td colspan="${spanAll}" class="msub"><span class="chip ${best ? '' : 'empty'}">${esc(gtxt)}</span><span class="st"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b>${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span><span class="mindlbl">${md ? `<span class="mdcell ${lowM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? ' – es fehlen ' + (md - best) + ' Stk' : ''}">${md}</span>` : '<span class="muted">Mind. –</span>'}</span>${fehlM ? `<span class="fl" title="Mindestbestand nicht erreicht">${fehlM} fehlt</span>` : ''}<span class="sp"></span><span class="nw">${btnIssue}${btnMove}</span></td></tr>`;
       return `<tr class="sub"><td></td><td>${v.g === 'Einheitsgrösse' ? '<span class="chip">Einheitsgrösse</span>' : `<span class="chip ${best ? '' : 'empty'}">${esc(sm && v.l ? v.g + ' ' + v.l : v.g)}</span>`}</td><td>${esc(v.l || '')}</td>
       <td class="num"><span class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b style="min-width:34px;text-align:center">${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span></td>
       <td class="num">${md ? `<span class="mdcell ${lowM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? ' – es fehlen ' + (md - best) + ' Stk' : ''}">${md}</span>` : '<span class="muted">–</span>'}</td>
-      <td class="num">${b || '<span class="muted">0</span>'}</td><td class="num ${lowB ? 'low' : ''}">${lowB ? b - best : ''}</td>
+      <td class="num">${b || '<span class="muted">0</span>'}</td><td class="num ${fehlM ? 'low' : ''}">${fehlM || ''}</td>
       <td class="actions">${btnIssue}${btnMove}</td></tr>`; }).join('');
     const chev = `<span class="gchev">${open ? ic('down', 'width="15" height="15"') : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>'}</span>`;
     const artHtml = `<b>${esc(a.name)}</b> <span class="muted small">${esc(a.code || '')}</span> ${a.aktiv === false ? '<span class="badge grey">inaktiv</span>' : ''}${m ? ` <span class="badge bad">${ic('alert', 'width="12"')} ${mine.length} Gr. unter Mindest</span>` : ''}<div class="small muted">${esc(a.kategorie || '')}${a.schnitt ? ' · ' + esc(a.schnitt) : ''} · <b>${total}</b> Stk total</div>`;
@@ -368,7 +367,7 @@ function viewLager() {
    <button class="btn" data-act="lag-entry">${ic('down')} Wareneingang</button>
    <button class="btn" data-act="nav" data-v="artikel" title="Artikel anlegen, bearbeiten, löschen">${ic('tag')} Artikel</button></div>
   <div class="card"><div class="tbl-wrap"><table class="tbl lager-tbl"><thead><tr><th>Artikel</th><th>Grösse</th><th>Länge</th><th class="num">Bestand</th><th class="num">Mindest</th><th class="num">Bedarf</th><th class="num">Fehlmenge</th><th></th></tr></thead>${blocks || '<tbody><tr><td colspan="8" class="empty">Keine Artikel gefunden.</td></tr></tbody>'}</table></div></div>
-  <div class="small muted mt1">${grp.length} Artikel · ${S.lager.reduce((a, l) => a + l.bestand, 0)} Stk im Lager · Artikel anklicken für die Grössen · ${warnCount} Artikel mit Warnung · „Bedarf“ = Anzahl aktive Mitarbeiter mit dieser Grösse, „Fehlmenge“ = Bedarf minus Bestand</div></div>`;
+  <div class="small muted mt1">${grp.length} Artikel · ${S.lager.reduce((a, l) => a + l.bestand, 0)} Stk im Lager · Artikel anklicken für die Grössen · ${warnCount} Artikel mit Warnung · „Bedarf“ = Anzahl aktive Mitarbeiter mit dieser Grösse · „Fehlmenge“ = Stück, die zum Mindestbestand fehlen (nur bei Artikeln mit Mindestbestand)</div></div>`;
 }
 /* Mindestbestände pro Grösse */
 function openMindest(aid) {

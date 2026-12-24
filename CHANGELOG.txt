@@ -1,3 +1,8 @@
+## 1.0.5
+- Lager: Fehlmenge und Warnung nur noch, wenn ein Mindestbestand festgelegt ist und dieser nicht erreicht wird. Grössen ohne Mindestbestand zeigen keine Fehlmenge mehr, auch wenn nichts an Lager ist.
+- Startseite: Die Kachel heisst neu «Bedarf über Lager» (Hinweis für Bestellungen) statt «Fehlmengen (Bedarf)».
+- Excel: Blatt Lager, Spalte «Fehlende z. Mindestbest.» und Hinweis «Unter Mindestbestand» nur bei festgelegtem Mindestbestand.
+
 ## 1.0.4
 - Artikel: Ein endgültig gelöschter Standardartikel kommt nach dem Neuladen der Excel-Datei nicht mehr automatisch zurück. Das Tool merkt sich die gelöschten Artikel in der Excel (Blatt Übersicht, «Gelöschte Standardartikel»).
 
