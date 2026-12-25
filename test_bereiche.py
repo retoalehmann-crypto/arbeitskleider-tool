@@ -15,6 +15,7 @@ async def main():
     async with async_playwright() as p:
         if PROFILE.exists(): shutil.rmtree(PROFILE)
         ctx = await p.chromium.launch_persistent_context(str(PROFILE), viewport={'width': 1360, 'height': 900})
+        await ctx.add_init_script('window.__zbNoLock = true;')
         pg = ctx.pages[0] if ctx.pages else await ctx.new_page()
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('file://' + str(DIST), wait_until='commit'); await pg.wait_for_timeout(900)
@@ -112,12 +113,14 @@ async def main():
         # 8 Neustart: Bereich gemerkt
         await ctx.close()
         ctx = await p.chromium.launch_persistent_context(str(PROFILE), viewport={'width': 1360, 'height': 900})
+        await ctx.add_init_script('window.__zbNoLock = true;')
         pg = ctx.pages[0] if ctx.pages else await ctx.new_page()
         e8 = []; pg.on('pageerror', lambda e: e8.append(str(e)))
         await pg.goto('file://' + str(DIST), wait_until='commit'); await pg.wait_for_timeout(900)
         await pg.click('[data-act=bereich-set][data-b=vw]'); await pg.wait_for_timeout(300)
         await ctx.close()
         ctx = await p.chromium.launch_persistent_context(str(PROFILE), viewport={'width': 1360, 'height': 900})
+        await ctx.add_init_script('window.__zbNoLock = true;')
         pg = ctx.pages[0] if ctx.pages else await ctx.new_page()
         e8b = []; pg.on('pageerror', lambda e: e8b.append(str(e)))
         await pg.goto('file://' + str(DIST), wait_until='commit'); await pg.wait_for_timeout(900)

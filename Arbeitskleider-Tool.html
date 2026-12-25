@@ -2,7 +2,7 @@
 <html lang="de-CH">
 <head><!--zb-head-start-->
 <meta charset="utf-8">
-<meta name="zb-version" content="1.0.18">
+<meta name="zb-version" content="1.0.19">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arbeitskleider Tierpflege – Zoo Basel</title>
 <script>var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=",n="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$",e={};function t(r,o){if(!e[r]){e[r]={};for(var n=0;n<r.length;n++)e[r][r.charAt(n)]=n}return e[r][o]}var i={compressToBase64:function(r){if(null==r)return"";var n=i._compress(r,6,function(r){return o.charAt(r)});switch(n.length%4){default:case 0:return n;case 1:return n+"===";case 2:return n+"==";case 3:return n+"="}},decompressFromBase64:function(r){return null==r?"":""==r?null:i._decompress(r.length,32,function(n){return t(o,r.charAt(n))})},compressToUTF16:function(o){return null==o?"":i._compress(o,15,function(o){return r(o+32)})+" "},decompressFromUTF16:function(r){return null==r?"":""==r?null:i._decompress(r.length,16384,function(o){return r.charCodeAt(o)-32})},compressToUint8Array:function(r){for(var o=i.compress(r),n=new Uint8Array(2*o.length),e=0,t=o.length;e<t;e++){var s=o.charCodeAt(e);n[2*e]=s>>>8,n[2*e+1]=s%256}return n},decompressFromUint8Array:function(o){if(null==o)return i.decompress(o);for(var n=new Array(o.length/2),e=0,t=n.length;e<t;e++)n[e]=256*o[2*e]+o[2*e+1];var s=[];return n.forEach(function(o){s.push(r(o))}),i.decompress(s.join(""))},compressToEncodedURIComponent:function(r){return null==r?"":i._compress(r,6,function(r){return n.charAt(r)})},decompressFromEncodedURIComponent:function(r){return null==r?"":""==r?null:(r=r.replace(/ /g,"+"),i._decompress(r.length,32,function(o){return t(n,r.charAt(o))}))},compress:function(o){return i._compress(o,16,function(o){return r(o)})},_compress:function(r,o,n){if(null==r)return"";var e,t,i,s={},u={},a="",p="",c="",l=2,f=3,h=2,d=[],m=0,v=0;for(i=0;i<r.length;i+=1)if(a=r.charAt(i),Object.prototype.hasOwnProperty.call(s,a)||(s[a]=f++,u[a]=!0),p=c+a,Object.prototype.hasOwnProperty.call(s,p))c=p;else{if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++),s[p]=f++,c=String(a)}if(""!==c){if(Object.prototype.hasOwnProperty.call(u,c)){if(c.charCodeAt(0)<256){for(e=0;e<h;e++)m<<=1,v==o-1?(v=0,d.push(n(m)),m=0):v++;for(t=c.charCodeAt(0),e=0;e<8;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}else{for(t=1,e=0;e<h;e++)m=m<<1|t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t=0;for(t=c.charCodeAt(0),e=0;e<16;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1}0==--l&&(l=Math.pow(2,h),h++),delete u[c]}else for(t=s[c],e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;0==--l&&(l=Math.pow(2,h),h++)}for(t=2,e=0;e<h;e++)m=m<<1|1&t,v==o-1?(v=0,d.push(n(m)),m=0):v++,t>>=1;for(;;){if(m<<=1,v==o-1){d.push(n(m));break}v++}return d.join("")},decompress:function(r){return null==r?"":""==r?null:i._decompress(r.length,32768,function(o){return r.charCodeAt(o)})},_decompress:function(o,n,e){var t,i,s,u,a,p,c,l=[],f=4,h=4,d=3,m="",v=[],g={val:e(0),position:n,index:1};for(t=0;t<3;t+=1)l[t]=t;for(s=0,a=Math.pow(2,2),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;c=r(s);break;case 2:return""}for(l[3]=c,i=c,v.push(c);;){if(g.index>o)return"";for(s=0,a=Math.pow(2,d),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;switch(c=s){case 0:for(s=0,a=Math.pow(2,8),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 1:for(s=0,a=Math.pow(2,16),p=1;p!=a;)u=g.val&g.position,g.position>>=1,0==g.position&&(g.position=n,g.val=e(g.index++)),s|=(u>0?1:0)*p,p<<=1;l[h++]=r(s),c=h-1,f--;break;case 2:return v.join("")}if(0==f&&(f=Math.pow(2,d),d++),l[c])m=l[c];else{if(c!==h)return null;m=i+i.charAt(0)}v.push(m),l[h++]=i+m.charAt(0),i=m,0==--f&&(f=Math.pow(2,d),d++)}}};return i}();"function"==typeof define&&define.amd?define(function(){return LZString}):"undefined"!=typeof module&&null!=module?module.exports=LZString:"undefined"!=typeof angular&&null!=angular&&angular.module("LZString",[]).factory("LZString",function(){return LZString});
@@ -702,7 +702,7 @@ i.ba{background:var(--petrol)}i.bb{background:var(--accent)}
     <nav class="nav" id="nav"></nav>
     <div class="side-foot">
       <div class="dbstate" id="dbState"></div>
-    <div class="verline"><span>Version <b>1.0.18</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
+    <div class="verline"><span>Version <b>1.0.19</b></span><span class="sep">·</span><a data-act="upd-check" title="Nach einer neuen Version suchen">Update prüfen</a></div>
     </div>
   </aside>
   <main class="main" id="main">
@@ -1214,7 +1214,7 @@ function bereichAusFunktion(st, fn) { /* Funktion -> Bereich gemäss Zuordnung; 
   const r = bereichRegeln(st || S).find(r => r.funktion.toLowerCase() === f);
   return r ? bereichOk(r.bereich) : 'tp';
 }
-const APP_VERSION = '1.0.18', APP_DATUM = '2026-12-25';
+const APP_VERSION = '1.0.19', APP_DATUM = '2026-12-25';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -1889,6 +1889,7 @@ async function saveDatabase(opts) {
       if (auto) { if (!autoErrGemeldet) { autoErrGemeldet = true; toast('Automatisches Speichern nicht möglich: ' + fehlerText(e, nm), 'err'); } return false; }
       toast(fehlerText(e, nm), 'err'); return false; }
   }
+  if (ordnerPickerOk() && !window.__zbNoLock) { toast('Bitte zuerst die Excel-Datenbank verbinden – erst dann kann gespeichert werden.', 'warn'); return false; }
   downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank.xlsx');
   setDirty(false); persistLocal(); if (typeof render === 'function') render(); toast(fileHandle ? 'Zusätzlich als Sicherung heruntergeladen: Arbeitskleider-Datenbank.xlsx' : 'Datenbank als Datei heruntergeladen (Firefox-Modus). Legen Sie sie auf dem PC ab.');
   } finally { saveLaeuft = false; }
@@ -2086,7 +2087,7 @@ function speicherortText() { const tp = toolPfad(); if (tp.ordner) return tp.ord
 function kbText(n) { return n < 1024 ? n + ' Byte' : (n < 1024 * 1024 ? Math.round(n / 1024) + ' KB' : (Math.round(n / 1024 / 102.4) / 10).toString().replace('.', ',') + ' MB'); }
 function dtText(ms) { const d = new Date(ms); return d.toLocaleDateString('de-CH') + ', ' + d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }); }
 function onStateLoaded(source) { closeModal(); route = { view: route.view || 'dashboard', param: route.param }; render(); if (source) toast(source); mindestMeldung(); }
-function mindestMeldung() { if (!S) return; const ms = mindestStatus(); if (!ms.length) return; const f = ms.filter(x => x.fehlt > 0).length; setTimeout(() => toast(`${ms.length} ${ms.length === 1 ? 'Grösse ist' : 'Grössen sind'} unter dem Mindestbestand${f ? ' – ' + f + ' mit „Fehlende nachbestellen“ bestellen' : ''}`, 'err'), 450); }
+function mindestMeldung() { if (!S || (ordnerSperreAktiv() && !fileHandle)) return; const ms = mindestStatus(); if (!ms.length) return; const f = ms.filter(x => x.fehlt > 0).length; setTimeout(() => toast(`${ms.length} ${ms.length === 1 ? 'Grösse ist' : 'Grössen sind'} unter dem Mindestbestand${f ? ' – ' + f + ' mit „Fehlende nachbestellen“ bestellen' : ''}`, 'err'), 450); }
 function go(view, param) { route = { view, param: param || null }; location.hash = '#/' + view + (param ? '/' + encodeURIComponent(param) : ''); render(); }
 let lastRenderKey = '';
 function render() {
@@ -2094,6 +2095,8 @@ function render() {
   if (!S) { $('#side').style.display = 'none'; $('#app').style.gridTemplateColumns = '1fr'; $('#title').textContent = 'Willkommen'; $('#nav').innerHTML = ''; $('#saveState').innerHTML = ''; $('#btnSaveTop').style.display = 'none'; $('#content').innerHTML = welcomeHtml(); updateSaveState(); return; }
   $('#btnSaveTop').style.display = '';
   $('#side').style.display = ''; $('#app').style.gridTemplateColumns = '';
+  /* Chrome: ohne verbundene Excel-Datei kein Arbeiten – sonst gingen Änderungen beim Speichern verloren */
+  if (ordnerSperreAktiv() && !fileHandle) { $('#btnSaveTop').style.display = 'none'; $('#side').style.display = 'none'; $('#app').style.gridTemplateColumns = '1fr'; $('#title').textContent = 'Excel-Datenbank verbinden'; $('#nav').innerHTML = ''; $('#saveState').innerHTML = '<span class="dot warn"></span> Nicht mit Excel-Datenbank verbunden'; lastRenderKey = ''; $('#content').innerHTML = dbSperreHtml(); return; }
   const openBest = S.bestellungen.filter(b => bereichOk(b.bereich) === UI.bereich && (b.status === 'offen' || b.status === 'bestellt' || b.status === 'teilweise geliefert')).length;
   const nMind = mindestStatus().length;
   const sbs = $('#sideSub'); if (sbs) sbs.textContent = 'Arbeitskleider · ' + bereichKurz(UI.bereich);
@@ -2115,6 +2118,22 @@ function ordnerBanner() {
   if (!ordnerPickerOk() || dirHandle || route.view === 'daten') return '';
   return `<div class="info mb1" id="ordBanner" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px">Die Excel-Datenbank liegt im <b>gleichen Ordner wie das Tool</b>. Damit das Tool sie öffnet und dorthin speichert, den Tool-Ordner einmal auswählen – der Browser fragt bei jedem Start nach dem Zugriff.</div><button class="btn primary sm" data-act="db-folder">${ic('folder', 'width="15"')} Ordner verbinden</button></div>`;
 }
+/* Sperre aktiv: Chrome ohne verbundene Excel-Datei (window.__zbNoLock nur für Tests) */
+function ordnerSperreAktiv() { return ordnerPickerOk() && !window.__zbNoLock; }
+/* Sperrseite: Tool-Ordner noch nicht verbunden (Chrome) */
+function dbSperreHtml() {
+  const ort = dirHandle ? (ordnerText() || dirHandle.name) : '';
+  return `<div class="welcome" id="dbSperre">
+  <div class="logo">ZOO <span>BASEL</span></div>
+  <div class="mt1" style="font-size:18px;color:#495057">Arbeitskleider Zoo Basel</div>
+  <p><b>Noch nicht mit der Excel-Datenbank verbunden.</b> Alle Daten (Mitarbeiter, Artikel, Grössen, Lager, Bestellungen) liegen ausschliesslich in Ihrer Excel-Datei. Damit nichts verloren geht, ist das Arbeiten erst möglich, wenn die Excel-Datenbank verbunden ist.</p>
+  ${ort ? `<p>Tool-Ordner: <b>${esc(ort)}</b><br>Excel-Datei: <b>${esc(dbName)}</b></p>` : ''}
+  <div class="opts" style="grid-template-columns:minmax(0,440px);justify-content:center">
+   <div class="opt primary" data-act="db-folder"><div class="ic">${ic('folder')}</div><h3>${dirHandle ? 'Excel-Datenbank verbinden' : 'Ordner mit dem Tool verbinden'}</h3><p>${dirHandle ? 'Bestätigen Sie im Browser-Dialog den Zugriff auf den Tool-Ordner. Das Tool liest die Excel-Datenbank dann ein und speichert immer dorthin.' : 'Wählen Sie den Ordner, in dem das Tool liegt. Die Excel-Datenbank darin wird automatisch geöffnet und immer dorthin gespeichert.'}</p></div>
+  </div>
+  <p class="small muted">Der Browser fragt bei jedem Start nach dem Zugriff – das ist eine Sicherheitsfunktion von Chrome.</p>
+  </div>`;
+}
 function welcomeHtml() {
   return `<div class="welcome">
   <div class="logo">ZOO <span>BASEL</span></div>
@@ -2122,7 +2141,7 @@ function welcomeHtml() {
   <p>Alle Daten (Mitarbeiter, Artikel, Grössen, Lager, Bestellungen und Statistik) liegen ausschliesslich in Ihrer Excel-Datei auf diesem PC. Im Tool selbst sind keine Personen- oder Artikeldaten hinterlegt.</p>
   <div class="opts">
    ${ordnerPickerOk() ? `<div class="opt" data-act="welcome-folder"><div class="ic">${ic('folder')}</div><h3>Ordner mit dem Tool verbinden</h3><p>Wählen Sie den Ordner, in dem dieses Tool liegt. Das Tool öffnet die Arbeitskleider-Datenbank darin automatisch und speichert immer in diesen Ordner.</p></div>` : `<div class="opt" data-act="welcome-open"><div class="ic">${ic('open')}</div><h3>Bestehende Excel-Datei öffnen</h3><p>Wählt eine mit diesem Tool erstellte Arbeitskleider-Datenbank (.xlsx) aus. Sie wird als Datenbank verbunden.</p></div>`}
-   <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Leere Datenbank anlegen</h3><p>Startet mit einer leeren Datenbank ohne Mitarbeiter und Artikel. Ideal für einen Neuaufbau.</p></div>
+${ordnerSperreAktiv() ? '' : `   <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Leere Datenbank anlegen</h3><p>Startet mit einer leeren Datenbank ohne Mitarbeiter und Artikel. Ideal für einen Neuaufbau.</p></div>`}
   </div>
   <p class="small mt2">Empfohlen: Edge oder Chrome verwenden – damit kann das Tool direkt in dieselbe Datei zurückspeichern.</p></div>`;
 }
@@ -2820,7 +2839,7 @@ function viewDaten() {
    <p class="small muted mt1 mb0">Änderungen werden jede Minute automatisch gespeichert, solange das Tool nur in einem Fenster geöffnet ist.</p>
    ${ordnerPickerOk() ? '<p class="small muted mt1 mb0">Jede Person, die Zugriff auf diesen Ordner hat (z. B. OneDrive-Teamordner oder Netzlaufwerk), öffnet das Tool aus diesem Ordner und wählt den Ordner beim ersten Start einmal aus. Danach arbeiten alle mit derselben Excel-Datei.</p>' : ''}
    ${dateiInfo}
-   ${ordnerPickerOk() ? '' : `<div class="field mt1"><label for="fOrt">Ordner (Speicherort der Excel-Datei)</label><div class="row"><input type="text" id="fOrt" value="${esc(ort)}" placeholder="z. B. Z:\\Arbeitskleider" style="flex:1;min-width:220px"><button class="btn" data-act="db-ort-save">${ic('save')} Speichern</button></div><span class="hint">Wird zusätzlich in der Excel-Datei (Blatt Übersicht) abgelegt.</span></div>`}
+   ${ordnerSperreAktiv() ? '' : `<div class="field mt1"><label for="fOrt">Ordner (Speicherort der Excel-Datei)</label><div class="row"><input type="text" id="fOrt" value="${esc(ort)}" placeholder="z. B. Z:\\Arbeitskleider" style="flex:1;min-width:220px"><button class="btn" data-act="db-ort-save">${ic('save')} Speichern</button></div><span class="hint">Wird zusätzlich in der Excel-Datei (Blatt Übersicht) abgelegt.</span></div>`}
    <div class="divider"></div>
    <div class="row">${ordnerPickerOk() ? `<button class="btn primary" data-act="db-folder">${ic('folder')} ${dirHandle ? 'Anderen Ordner wählen …' : 'Ordner mit dem Tool auswählen …'}</button>` : `<button class="btn primary" data-act="db-open">${ic('open')} Datenbank öffnen (.xlsx)</button>`}<button class="btn" data-act="db-reload">Neu einlesen</button><button class="btn" data-act="db-save">${ic('save')} Speichern <span class="kbd">Strg+S</span></button></div>
    <div class="row mt1"><button class="btn" data-act="db-saveas">Sicherungskopie im Ordner speichern</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue leere Datenbank</button></div>
@@ -2882,7 +2901,14 @@ async function folderConnect(interaktiv) {
     const ok = await confirmDialog('Ordner verbinden', 'Nicht gespeicherte Änderungen im Browser gehen verloren, wenn die Excel-Datei aus dem Tool-Ordner eingelesen wird. Vorher speichern mit „Speichern“?', 'Ohne Speichern weiter');
     if (!ok) return;
   }
-  try { await connectFolder(interaktiv); render(); }
+  try {
+    /* Bekannter Tool-Ordner: nur den Zugriff bestätigen lassen (ohne neue Ordnerwahl) */
+    if (dirHandle && interaktiv && !(await ordnerPerm(dirHandle, false))) {
+      if (await ordnerPerm(dirHandle, true)) { await connectFolder(false); render(); return; }
+      dirHandle = null;
+    }
+    await connectFolder(interaktiv); render();
+  }
   catch (e) {
     console.warn(e);
     if (e && e.name === 'AbortError') { render(); return; }
@@ -3379,6 +3405,8 @@ try{Object.defineProperty(window,"go",{get:()=>go,configurable:true,enumerable:f
 try{Object.defineProperty(window,"lastRenderKey",{get:()=>lastRenderKey,set:v=>{lastRenderKey=v},configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"render",{get:()=>render,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"ordnerBanner",{get:()=>ordnerBanner,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"ordnerSperreAktiv",{get:()=>ordnerSperreAktiv,configurable:true,enumerable:false});}catch(e){}
+try{Object.defineProperty(window,"dbSperreHtml",{get:()=>dbSperreHtml,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"welcomeHtml",{get:()=>welcomeHtml,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"viewDashboard",{get:()=>viewDashboard,configurable:true,enumerable:false});}catch(e){}
 try{Object.defineProperty(window,"stBar",{get:()=>stBar,configurable:true,enumerable:false});}catch(e){}

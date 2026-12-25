@@ -22,7 +22,7 @@ function bereichAusFunktion(st, fn) { /* Funktion -> Bereich gemäss Zuordnung; 
   const r = bereichRegeln(st || S).find(r => r.funktion.toLowerCase() === f);
   return r ? bereichOk(r.bereich) : 'tp';
 }
-const APP_VERSION = '1.0.18', APP_DATUM = '2026-12-25';
+const APP_VERSION = '1.0.19', APP_DATUM = '2026-12-25';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -697,6 +697,7 @@ async function saveDatabase(opts) {
       if (auto) { if (!autoErrGemeldet) { autoErrGemeldet = true; toast('Automatisches Speichern nicht möglich: ' + fehlerText(e, nm), 'err'); } return false; }
       toast(fehlerText(e, nm), 'err'); return false; }
   }
+  if (ordnerPickerOk() && !window.__zbNoLock) { toast('Bitte zuerst die Excel-Datenbank verbinden – erst dann kann gespeichert werden.', 'warn'); return false; }
   downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank.xlsx');
   setDirty(false); persistLocal(); if (typeof render === 'function') render(); toast(fileHandle ? 'Zusätzlich als Sicherung heruntergeladen: Arbeitskleider-Datenbank.xlsx' : 'Datenbank als Datei heruntergeladen (Firefox-Modus). Legen Sie sie auf dem PC ab.');
   } finally { saveLaeuft = false; }

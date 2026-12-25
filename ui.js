@@ -92,7 +92,7 @@ function speicherortText() { const tp = toolPfad(); if (tp.ordner) return tp.ord
 function kbText(n) { return n < 1024 ? n + ' Byte' : (n < 1024 * 1024 ? Math.round(n / 1024) + ' KB' : (Math.round(n / 1024 / 102.4) / 10).toString().replace('.', ',') + ' MB'); }
 function dtText(ms) { const d = new Date(ms); return d.toLocaleDateString('de-CH') + ', ' + d.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }); }
 function onStateLoaded(source) { closeModal(); route = { view: route.view || 'dashboard', param: route.param }; render(); if (source) toast(source); mindestMeldung(); }
-function mindestMeldung() { if (!S) return; const ms = mindestStatus(); if (!ms.length) return; const f = ms.filter(x => x.fehlt > 0).length; setTimeout(() => toast(`${ms.length} ${ms.length === 1 ? 'Grösse ist' : 'Grössen sind'} unter dem Mindestbestand${f ? ' – ' + f + ' mit „Fehlende nachbestellen“ bestellen' : ''}`, 'err'), 450); }
+function mindestMeldung() { if (!S || (ordnerSperreAktiv() && !fileHandle)) return; const ms = mindestStatus(); if (!ms.length) return; const f = ms.filter(x => x.fehlt > 0).length; setTimeout(() => toast(`${ms.length} ${ms.length === 1 ? 'Grösse ist' : 'Grössen sind'} unter dem Mindestbestand${f ? ' – ' + f + ' mit „Fehlende nachbestellen“ bestellen' : ''}`, 'err'), 450); }
 function go(view, param) { route = { view, param: param || null }; location.hash = '#/' + view + (param ? '/' + encodeURIComponent(param) : ''); render(); }
 let lastRenderKey = '';
 function render() {
@@ -100,6 +100,8 @@ function render() {
   if (!S) { $('#side').style.display = 'none'; $('#app').style.gridTemplateColumns = '1fr'; $('#title').textContent = 'Willkommen'; $('#nav').innerHTML = ''; $('#saveState').innerHTML = ''; $('#btnSaveTop').style.display = 'none'; $('#content').innerHTML = welcomeHtml(); updateSaveState(); return; }
   $('#btnSaveTop').style.display = '';
   $('#side').style.display = ''; $('#app').style.gridTemplateColumns = '';
+  /* Chrome: ohne verbundene Excel-Datei kein Arbeiten – sonst gingen Änderungen beim Speichern verloren */
+  if (ordnerSperreAktiv() && !fileHandle) { $('#btnSaveTop').style.display = 'none'; $('#side').style.display = 'none'; $('#app').style.gridTemplateColumns = '1fr'; $('#title').textContent = 'Excel-Datenbank verbinden'; $('#nav').innerHTML = ''; $('#saveState').innerHTML = '<span class="dot warn"></span> Nicht mit Excel-Datenbank verbunden'; lastRenderKey = ''; $('#content').innerHTML = dbSperreHtml(); return; }
   const openBest = S.bestellungen.filter(b => bereichOk(b.bereich) === UI.bereich && (b.status === 'offen' || b.status === 'bestellt' || b.status === 'teilweise geliefert')).length;
   const nMind = mindestStatus().length;
   const sbs = $('#sideSub'); if (sbs) sbs.textContent = 'Arbeitskleider · ' + bereichKurz(UI.bereich);
@@ -121,6 +123,22 @@ function ordnerBanner() {
   if (!ordnerPickerOk() || dirHandle || route.view === 'daten') return '';
   return `<div class="info mb1" id="ordBanner" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px">Die Excel-Datenbank liegt im <b>gleichen Ordner wie das Tool</b>. Damit das Tool sie öffnet und dorthin speichert, den Tool-Ordner einmal auswählen – der Browser fragt bei jedem Start nach dem Zugriff.</div><button class="btn primary sm" data-act="db-folder">${ic('folder', 'width="15"')} Ordner verbinden</button></div>`;
 }
+/* Sperre aktiv: Chrome ohne verbundene Excel-Datei (window.__zbNoLock nur für Tests) */
+function ordnerSperreAktiv() { return ordnerPickerOk() && !window.__zbNoLock; }
+/* Sperrseite: Tool-Ordner noch nicht verbunden (Chrome) */
+function dbSperreHtml() {
+  const ort = dirHandle ? (ordnerText() || dirHandle.name) : '';
+  return `<div class="welcome" id="dbSperre">
+  <div class="logo">ZOO <span>BASEL</span></div>
+  <div class="mt1" style="font-size:18px;color:#495057">Arbeitskleider Zoo Basel</div>
+  <p><b>Noch nicht mit der Excel-Datenbank verbunden.</b> Alle Daten (Mitarbeiter, Artikel, Grössen, Lager, Bestellungen) liegen ausschliesslich in Ihrer Excel-Datei. Damit nichts verloren geht, ist das Arbeiten erst möglich, wenn die Excel-Datenbank verbunden ist.</p>
+  ${ort ? `<p>Tool-Ordner: <b>${esc(ort)}</b><br>Excel-Datei: <b>${esc(dbName)}</b></p>` : ''}
+  <div class="opts" style="grid-template-columns:minmax(0,440px);justify-content:center">
+   <div class="opt primary" data-act="db-folder"><div class="ic">${ic('folder')}</div><h3>${dirHandle ? 'Excel-Datenbank verbinden' : 'Ordner mit dem Tool verbinden'}</h3><p>${dirHandle ? 'Bestätigen Sie im Browser-Dialog den Zugriff auf den Tool-Ordner. Das Tool liest die Excel-Datenbank dann ein und speichert immer dorthin.' : 'Wählen Sie den Ordner, in dem das Tool liegt. Die Excel-Datenbank darin wird automatisch geöffnet und immer dorthin gespeichert.'}</p></div>
+  </div>
+  <p class="small muted">Der Browser fragt bei jedem Start nach dem Zugriff – das ist eine Sicherheitsfunktion von Chrome.</p>
+  </div>`;
+}
 function welcomeHtml() {
   return `<div class="welcome">
   <div class="logo">ZOO <span>BASEL</span></div>
@@ -128,7 +146,7 @@ function welcomeHtml() {
   <p>Alle Daten (Mitarbeiter, Artikel, Grössen, Lager, Bestellungen und Statistik) liegen ausschliesslich in Ihrer Excel-Datei auf diesem PC. Im Tool selbst sind keine Personen- oder Artikeldaten hinterlegt.</p>
   <div class="opts">
    ${ordnerPickerOk() ? `<div class="opt" data-act="welcome-folder"><div class="ic">${ic('folder')}</div><h3>Ordner mit dem Tool verbinden</h3><p>Wählen Sie den Ordner, in dem dieses Tool liegt. Das Tool öffnet die Arbeitskleider-Datenbank darin automatisch und speichert immer in diesen Ordner.</p></div>` : `<div class="opt" data-act="welcome-open"><div class="ic">${ic('open')}</div><h3>Bestehende Excel-Datei öffnen</h3><p>Wählt eine mit diesem Tool erstellte Arbeitskleider-Datenbank (.xlsx) aus. Sie wird als Datenbank verbunden.</p></div>`}
-   <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Leere Datenbank anlegen</h3><p>Startet mit einer leeren Datenbank ohne Mitarbeiter und Artikel. Ideal für einen Neuaufbau.</p></div>
+${ordnerSperreAktiv() ? '' : `   <div class="opt" data-act="welcome-new"><div class="ic">${ic('plus')}</div><h3>Leere Datenbank anlegen</h3><p>Startet mit einer leeren Datenbank ohne Mitarbeiter und Artikel. Ideal für einen Neuaufbau.</p></div>`}
   </div>
   <p class="small mt2">Empfohlen: Edge oder Chrome verwenden – damit kann das Tool direkt in dieselbe Datei zurückspeichern.</p></div>`;
 }
@@ -826,7 +844,7 @@ function viewDaten() {
    <p class="small muted mt1 mb0">Änderungen werden jede Minute automatisch gespeichert, solange das Tool nur in einem Fenster geöffnet ist.</p>
    ${ordnerPickerOk() ? '<p class="small muted mt1 mb0">Jede Person, die Zugriff auf diesen Ordner hat (z. B. OneDrive-Teamordner oder Netzlaufwerk), öffnet das Tool aus diesem Ordner und wählt den Ordner beim ersten Start einmal aus. Danach arbeiten alle mit derselben Excel-Datei.</p>' : ''}
    ${dateiInfo}
-   ${ordnerPickerOk() ? '' : `<div class="field mt1"><label for="fOrt">Ordner (Speicherort der Excel-Datei)</label><div class="row"><input type="text" id="fOrt" value="${esc(ort)}" placeholder="z. B. Z:\\Arbeitskleider" style="flex:1;min-width:220px"><button class="btn" data-act="db-ort-save">${ic('save')} Speichern</button></div><span class="hint">Wird zusätzlich in der Excel-Datei (Blatt Übersicht) abgelegt.</span></div>`}
+   ${ordnerSperreAktiv() ? '' : `<div class="field mt1"><label for="fOrt">Ordner (Speicherort der Excel-Datei)</label><div class="row"><input type="text" id="fOrt" value="${esc(ort)}" placeholder="z. B. Z:\\Arbeitskleider" style="flex:1;min-width:220px"><button class="btn" data-act="db-ort-save">${ic('save')} Speichern</button></div><span class="hint">Wird zusätzlich in der Excel-Datei (Blatt Übersicht) abgelegt.</span></div>`}
    <div class="divider"></div>
    <div class="row">${ordnerPickerOk() ? `<button class="btn primary" data-act="db-folder">${ic('folder')} ${dirHandle ? 'Anderen Ordner wählen …' : 'Ordner mit dem Tool auswählen …'}</button>` : `<button class="btn primary" data-act="db-open">${ic('open')} Datenbank öffnen (.xlsx)</button>`}<button class="btn" data-act="db-reload">Neu einlesen</button><button class="btn" data-act="db-save">${ic('save')} Speichern <span class="kbd">Strg+S</span></button></div>
    <div class="row mt1"><button class="btn" data-act="db-saveas">Sicherungskopie im Ordner speichern</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue leere Datenbank</button></div>
@@ -888,7 +906,14 @@ async function folderConnect(interaktiv) {
     const ok = await confirmDialog('Ordner verbinden', 'Nicht gespeicherte Änderungen im Browser gehen verloren, wenn die Excel-Datei aus dem Tool-Ordner eingelesen wird. Vorher speichern mit „Speichern“?', 'Ohne Speichern weiter');
     if (!ok) return;
   }
-  try { await connectFolder(interaktiv); render(); }
+  try {
+    /* Bekannter Tool-Ordner: nur den Zugriff bestätigen lassen (ohne neue Ordnerwahl) */
+    if (dirHandle && interaktiv && !(await ordnerPerm(dirHandle, false))) {
+      if (await ordnerPerm(dirHandle, true)) { await connectFolder(false); render(); return; }
+      dirHandle = null;
+    }
+    await connectFolder(interaktiv); render();
+  }
   catch (e) {
     console.warn(e);
     if (e && e.name === 'AbortError') { render(); return; }

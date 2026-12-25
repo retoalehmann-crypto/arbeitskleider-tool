@@ -1,4 +1,4 @@
-"""Tests für v1.0.18:
+"""Tests für v1.0.19:
    1) Update bleibt nach dem Schliessen des Tools erhalten (persistentes Chrome-Profil, Datei = alte Version)
    2) Programmdatei-Version / fileOutdated / currentHtml
    3) Kein weisser Speichern-Knopf mehr unten links
@@ -18,7 +18,7 @@ PROFILE = OUT / 'profil_test'
 subprocess.run([sys.executable, str(D / 'build.py'), '--public'], capture_output=True, check=True)
 ORIG = DIST.read_text(encoding='utf-8')
 BASE_VER = re.search(r"APP_VERSION = '([^']+)'", ORIG).group(1)
-assert BASE_VER == '1.0.18', BASE_VER
+assert BASE_VER == '1.0.19', BASE_VER
 res = {}
 
 
@@ -50,17 +50,18 @@ class Mock:
         else: await route.continue_()
 
 
-H11 = build('1.0.19')
-H12 = build('1.0.20')
+H11 = build('1.0.20')
+H12 = build('1.0.21')
 DIST.write_text(ORIG, encoding='utf-8')
 F_ORIG = D / 'testout' / 'datei_1.0.10.html'; F_ORIG.write_text(subprocess.check_output(['git', 'show', 'aad82e2:Arbeitskleider-Tool.html'], cwd=D).decode('utf-8'), encoding='utf-8')
-F_11 = D / 'testout' / 'datei_1.0.19.html'; F_11.write_text(H11, encoding='utf-8')
-F_12 = D / 'testout' / 'datei_1.0.20.html'; F_12.write_text(H12, encoding='utf-8')
+F_11 = D / 'testout' / 'datei_1.0.20.html'; F_11.write_text(H11, encoding='utf-8')
+F_12 = D / 'testout' / 'datei_1.0.21.html'; F_12.write_text(H12, encoding='utf-8')
 
 
 async def start(p, file, mock=None):
     if PROFILE.exists(): shutil.rmtree(PROFILE)
     ctx = await p.chromium.launch_persistent_context(str(PROFILE), viewport={'width': 1360, 'height': 900})
+    await ctx.add_init_script('window.__zbNoLock = true;')
     pg = ctx.pages[0] if ctx.pages else await ctx.new_page()
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -75,6 +76,7 @@ async def reopen(p, ctx, file, mock=None):
     """Profil bleibt erhalten (wie Schliessen + erneut öffnen über Desktop-Verknüpfung)"""
     await ctx.close()
     ctx = await p.chromium.launch_persistent_context(str(PROFILE), viewport={'width': 1360, 'height': 900})
+    await ctx.add_init_script('window.__zbNoLock = true;')
     pg = ctx.pages[0] if ctx.pages else await ctx.new_page()
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -97,29 +99,30 @@ async def wait_ver(pg, want, timeout=25):
 async def main():
     async with async_playwright() as p:
         # ---------- 1) Update bleibt nach Schliessen erhalten (Datei = echte v1.0.10 ohne eigene Speicherung) ----------
-        m = Mock(ORIG, '1.0.18')
+        m = Mock(ORIG, '1.0.19')
         ctx, pg, errs = await start(p, F_ORIG, m)
         v0 = await pg.evaluate('APP_VERSION')
         await pg.click('.side-foot [data-act=upd-check]'); await pg.wait_for_timeout(2500)
         if await pg.locator('[data-act=upd-install]').count():
             await pg.click('[data-act=upd-install]')
-        await wait_ver(pg, '1.0.18')
+        await wait_ver(pg, '1.0.19')
         v1 = await pg.evaluate('APP_VERSION')
         inst = await pg.evaluate("()=>({diag:window.__zbInstInfo||null, inst:!!localStorage.getItem('zb_akl_updinst'), nxt:!!localStorage.getItem('zb_akl_updnext'), idb:!!window.indexedDB})")
         await ctx.close()
         # erneut öffnen mit ALTER Datei (Desktop-Verknüpfung) – ohne Mock (offline)
         ctx = await p.chromium.launch_persistent_context(str(PROFILE), viewport={'width': 1360, 'height': 900})
+        await ctx.add_init_script('window.__zbNoLock = true;')
         pg = ctx.pages[0] if ctx.pages else await ctx.new_page()
         e2 = []; pg.on('pageerror', lambda e: e2.append(str(e)))
         await pg.goto('file://' + str(F_ORIG), wait_until='commit'); await pg.wait_for_timeout(1200)
         v2 = await pg.evaluate('APP_VERSION')
         fv = await pg.evaluate('UPDATER.fileVer()')
         fo = await pg.evaluate('UPDATER.fileOutdated()')
-        cur = await pg.evaluate("()=>UPDATER.currentHtml().indexOf('zb-version\" content=\"1.0.18')>=0")
-        res['1 update'] = v0 == '1.0.10' and v1 == '1.0.18' and inst['nxt']
-        res['1 nach schliessen 1.0.18'] = v2 == '1.0.18' and not e2
+        cur = await pg.evaluate("()=>UPDATER.currentHtml().indexOf('zb-version\" content=\"1.0.19')>=0")
+        res['1 update'] = v0 == '1.0.10' and v1 == '1.0.19' and inst['nxt']
+        res['1 nach schliessen 1.0.19'] = v2 == '1.0.19' and not e2
         res['1 dateiversion/outdated'] = fv == '1.0.10' and fo is True and cur
-        print('1:', v0, v1, 'inst:', inst, '-> nach Neustart mit Datei 1.0.10:', v2, 'Dateiver:', fv, 'veraltet:', fo, 'currentHtml 1.0.18:', cur, e2)
+        print('1:', v0, v1, 'inst:', inst, '-> nach Neustart mit Datei 1.0.10:', v2, 'Dateiver:', fv, 'veraltet:', fo, 'currentHtml 1.0.19:', cur, e2)
         # Update-Karte zeigt Hinweis + Knopf
         await pg.click('[data-act=nav][data-v=daten]'); await pg.wait_for_timeout(400)
         karte = await pg.locator('#updCard').inner_text()
@@ -127,25 +130,25 @@ async def main():
         if not res['1 hinweis']: print('KARTE:', karte[:400])
         await pg.screenshot(path=str(OUT / 'p10_updcard.png'), full_page=True)
         await ctx.close()
-        # ---------- 2) Datei ersetzt (1.0.19) -> Datei gewinnt, installierte Kopie entfernt ----------
+        # ---------- 2) Datei ersetzt (1.0.20) -> Datei gewinnt, installierte Kopie entfernt ----------
         ctx, pg, errs = await reopen(p, ctx, F_11)
         v3 = await pg.evaluate('APP_VERSION')
         k3 = await pg.evaluate("()=>[localStorage.getItem('zb_akl_updinst'),localStorage.getItem('zb_akl_updnext')]")
         await ctx.close()
         ctx, pg, errs = await reopen(p, ctx, F_12)
         v4 = await pg.evaluate('APP_VERSION')
-        res['2 datei ersetzt'] = v3 == '1.0.19' and k3 == [None, None] and v4 == '1.0.20' and not errs
-        print('2: Datei 1.0.19 ->', v3, 'K_INST/K_NEXT entfernt:', k3, 'Datei 1.0.20 ->', v4, errs)
-        # ---------- 3) Datei 1.0.19 + Update auf 1.0.20 -> dauerhaft ----------
-        m = Mock(H12, '1.0.20')
+        res['2 datei ersetzt'] = v3 == '1.0.20' and k3 == [None, None] and v4 == '1.0.21' and not errs
+        print('2: Datei 1.0.20 ->', v3, 'K_INST/K_NEXT entfernt:', k3, 'Datei 1.0.21 ->', v4, errs)
+        # ---------- 3) Datei 1.0.20 + Update auf 1.0.21 -> dauerhaft ----------
+        m = Mock(H12, '1.0.21')
         ctx, pg, errs = await reopen(p, ctx, F_11, m)
         await pg.click('.side-foot [data-act=upd-check]'); await pg.wait_for_timeout(2500)
         if await pg.locator('[data-act=upd-install]').count(): await pg.click('[data-act=upd-install]')
-        await wait_ver(pg, '1.0.20'); v5 = await pg.evaluate('APP_VERSION')
+        await wait_ver(pg, '1.0.21'); v5 = await pg.evaluate('APP_VERSION')
         ctx, pg, errs = await reopen(p, ctx, F_11)
         v6 = await pg.evaluate('APP_VERSION')
-        res['3 dauerhaft'] = v5 == '1.0.20' and v6 == '1.0.20' and not errs
-        print('3: Update 1.0.19->', v5, 'nach Neustart mit Datei 1.0.19:', v6, errs)
+        res['3 dauerhaft'] = v5 == '1.0.21' and v6 == '1.0.21' and not errs
+        print('3: Update 1.0.20->', v5, 'nach Neustart mit Datei 1.0.20:', v6, errs)
 
         # ---------- 4) UI-Prüfungen mit echten Daten ----------
         db_b64 = base64.b64encode(DB.read_bytes()).decode('ascii')
@@ -178,8 +181,8 @@ async def main():
             for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
             const s2 = await importWorkbook(buf.buffer); return s2.meta.org.speicherort;
         }''', exp_b64)
-        res['5 speicherort'] = ort == 'D:\\Kleider\\Testordner' and 'Tool-Ordner' in card and 'gleichen Ordner' in card and feld == 0 and 'Speicherort (Ordner)' in vals and re_ort == ort
-        print('5: Speicherort gespeichert:', ort, '| Karte Tool-Ordner:', 'Tool-Ordner' in card, '| Ortsfeld weg:', feld == 0, '| in Excel:', 'Speicherort (Ordner)' in vals, '| Reload:', re_ort)
+        res['5 speicherort'] = ort == 'D:\\Kleider\\Testordner' and 'Tool-Ordner' in card and 'gleichen Ordner' in card and feld == 1 and 'Speicherort (Ordner)' in vals and re_ort == ort
+        print('5: Speicherort gespeichert:', ort, '| Karte Tool-Ordner:', 'Tool-Ordner' in card, '| Ortsfeld (ohne Ordnerwahl) da:', feld == 1, '| in Excel:', 'Speicherort (Ordner)' in vals, '| Reload:', re_ort)
         await pg.screenshot(path=str(OUT / 'p10_daten.png'), full_page=True)
 
         # Bestellungen: drei Testbestellungen

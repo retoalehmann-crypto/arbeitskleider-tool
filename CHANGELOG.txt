@@ -1,3 +1,8 @@
+## 1.0.19
+- Neu: Das Tool arbeitet nur noch mit der verbundenen Excel-Datenbank. Ist beim Start die Excel-Datei im Tool-Ordner noch nicht verbunden (z. B. nach dem Neustart des PCs), erscheint ein Bildschirm «Excel-Datenbank verbinden»; arbeiten kann man erst danach. So gehen keine Änderungen verloren, weil im Browser gearbeitet wurde.
+- Verbessert: Der bekannte Tool-Ordner muss nur noch bestätigt werden (Chrome: «Zugriff zulassen»), ohne dass der Ordner neu gewählt werden muss.
+- Neu bei Chrome: «Leere Datenbank anlegen» ohne Datei gibt es nicht mehr – eine leere Datenbank wird beim Verbinden direkt im Tool-Ordner als Excel-Datei angelegt.
+
 ## 1.0.18
 - Neu: Oben rechts wird immer die letzte Speicherung angezeigt – «automatisch gespeichert 10:46» oder «von Hand gespeichert 10:46». Wurde die Excel seit dem letzten Speichern im Tool anderswo gespeichert, steht beim Öffnen «zuletzt gespeichert» mit Datum und Uhrzeit. Beim Öffnen zeigt das Tool den Zeitpunkt der zuletzt gespeicherten Excel-Datei («zuletzt gespeichert»).
 

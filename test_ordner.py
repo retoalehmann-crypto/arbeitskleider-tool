@@ -66,15 +66,16 @@ async def main():
         res['karte'] = 'Tool-Ordner' in karte and 'gleichen Ordner' in karte and ('Anderen Ordner wählen' in karte or 'Ordner mit dem Tool auswählen' in karte)
         await pg.screenshot(path=str(D / 'testout' / 'o_daten.png'))
         await ctx.close()
-        # Neustart: Ordner-Zugriff muss neu bestätigt werden -> Banner -> Ordner mit der Excel -> laden
+        # Neustart: Ordner-Zugriff muss neu bestätigt werden -> Sperrbildschirm (kein Arbeiten) -> verbinden -> laden
         ctx, pg, errs = await open_tool(p, excel)
-        st2 = await pg.evaluate("()=>({banner: !!document.getElementById('ordBanner'), ma: S&&S.mitarbeiter.length})")
+        st2 = await pg.evaluate("()=>({sperre: !!document.getElementById('dbSperre'), nav: (document.getElementById('nav').innerHTML || '').length, save: document.getElementById('btnSaveTop').offsetParent === null})")
+        await pg.screenshot(path=str(D / 'testout' / 'o_sperre.png'))
         print('neustart vor verbinden', st2)
-        res['banner bei neustart'] = st2['banner']
-        await pg.click('#ordBanner [data-act=db-folder]'); await pg.wait_for_timeout(1500)
-        st3 = await pg.evaluate("()=>({ma: S.mitarbeiter.length, name: S.mitarbeiter[0]&&S.mitarbeiter[0].vorname, fh: fileHandle&&fileHandle.name, banner: !!document.getElementById('ordBanner')})")
+        res['sperre bei neustart'] = st2['sperre'] and st2['nav'] == 0 and st2['save']
+        await pg.click('#dbSperre [data-act=db-folder]'); await pg.wait_for_timeout(1500)
+        st3 = await pg.evaluate("()=>({ma: S.mitarbeiter.length, name: S.mitarbeiter[0]&&S.mitarbeiter[0].vorname, fh: fileHandle&&fileHandle.name, sperre: !!document.getElementById('dbSperre'), nav: document.querySelectorAll('#nav [data-act=nav]').length})")
         print('neustart nach verbinden', st3, errs)
-        res['aus ordner geladen'] = st3['ma'] == 1 and st3['name'] == 'Anna' and st3['fh'] and not st3['banner']
+        res['aus ordner geladen'] = st3['ma'] == 1 and st3['name'] == 'Anna' and st3['fh'] and not st3['sperre'] and st3['nav'] >= 8
         res['keine fehler'] = not errs
         await ctx.close()
     for k, v in res.items(): print(('OK   ' if v else 'FEHL ') + k, v)

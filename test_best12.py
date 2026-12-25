@@ -27,6 +27,7 @@ async def main():
     async with async_playwright() as p:
         if PROFILE.exists(): shutil.rmtree(PROFILE)
         ctx = await p.chromium.launch_persistent_context(str(PROFILE), viewport={'width': 1360, 'height': 900})
+        await ctx.add_init_script('window.__zbNoLock = true;')
         pg = ctx.pages[0] if ctx.pages else await ctx.new_page()
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('file://' + str(DIST), wait_until='commit'); await pg.wait_for_timeout(900)
