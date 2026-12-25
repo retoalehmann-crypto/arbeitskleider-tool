@@ -75,7 +75,7 @@ function confirmDialog(title, html, okLabel = 'Bestätigen', danger = false) {
 /* Zwei Bestätigungen hintereinander für Aktionen, die Daten unwiderruflich ändern */
 async function confirm2(t1, h1, ok1, t2, h2, ok2) { if (!await confirmDialog(t1, h1, ok1, true)) return false; return await confirmDialog(t2, h2, ok2, true); }
 function updateSaveState() {
-  const t = $('#saveState'); if (t) t.innerHTML = dirty ? `<span class="dot warn"></span> Änderungen nicht in Excel gespeichert${fileHandle ? ' – automatisch in < 1 Min.' : ''}` : `<span class="dot ok"></span> ${fileHandle ? 'Mit Excel-Datei verbunden' + (autoSaveAt ? ' · automatisch gespeichert ' + new Date(autoSaveAt).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '') : 'Im Browser gesichert'}`;
+  const t = $('#saveState'); if (t) t.innerHTML = dirty ? `<span class="dot warn"></span> Änderungen nicht in Excel gespeichert${typeof zweitInstanz !== 'undefined' && zweitInstanz ? ' – automatisch pausiert (anderes Fenster offen)' : fremdGeaendert ? ' – automatisch pausiert' : fileHandle ? ' – automatisch in < 1 Min.' : ''}` : `<span class="dot ok"></span> ${fileHandle ? 'Mit Excel-Datei verbunden' + (autoSaveAt ? ' · automatisch gespeichert ' + new Date(autoSaveAt).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '') : 'Im Browser gesichert'}`;
   const sb = $('#dbState');
   if (sb) {
     const ok = fileHandle || (ordnerPickerOk() && dirHandle);
