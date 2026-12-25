@@ -22,7 +22,7 @@ function bereichAusFunktion(st, fn) { /* Funktion -> Bereich gemäss Zuordnung; 
   const r = bereichRegeln(st || S).find(r => r.funktion.toLowerCase() === f);
   return r ? bereichOk(r.bereich) : 'tp';
 }
-const APP_VERSION = '1.0.17', APP_DATUM = '2026-12-25';
+const APP_VERSION = '1.0.18', APP_DATUM = '2026-12-25';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -147,7 +147,7 @@ let dirty = false;
 let fileHandle = null;
 let fileMeta = null; // { name, size, lastModified, since } der verbundenen Excel-Datei
 /* Automatisches Speichern / Schutz vor gleichzeitigen Änderungen */
-let unsereMtime = 0, fremdGeaendert = false, externGemeldet = false, saveLaeuft = false, autoSaveAt = 0, autoErrGemeldet = false;
+let unsereMtime = 0, fremdGeaendert = false, externGemeldet = false, saveLaeuft = false, autoSaveAt = 0, lastSaveAt = 0, lastSaveArt = '', autoErrGemeldet = false;
 let dirHandle = null; // Ordner, in dem das Tool liegt (Tool und Excel immer im gleichen Ordner)
 let dbName = 'Arbeitskleider-Datenbank.xlsx'; // fester Dateiname im Tool-Ordner
 let ordnerWartet = false; // Ordner bekannt, Zugriff muss noch bestätigt werden
@@ -574,7 +574,7 @@ async function exportWorkbookWithOrg(s) {
   return wb.xlsx.writeBuffer();
 }
 async function trackFile(f) {
-  try { if (!f) { if (!fileHandle) return; f = await fileHandle.getFile(); } fileMeta = { name: f.name, size: f.size, lastModified: f.lastModified, since: new Date() }; unsereMtime = f.lastModified || 0; fremdGeaendert = false; externGemeldet = false; }
+  try { if (!f) { if (!fileHandle) return; f = await fileHandle.getFile(); } fileMeta = { name: f.name, size: f.size, lastModified: f.lastModified, since: new Date() }; unsereMtime = f.lastModified || 0; fremdGeaendert = false; externGemeldet = false; lastSaveAt = f.lastModified || Date.now(); lastSaveArt = 'datei'; }
   catch (e) { if (fileHandle) fileMeta = Object.assign(fileMeta || {}, { name: fileHandle.name, since: new Date() }); }
 }
 /* Wurde die Excel-Datei seit unserem letzten Laden/Speichern von anderswo verändert (z. B. anderes Fenster, anderer PC)? */
@@ -689,8 +689,9 @@ async function saveDatabase(opts) {
   if (fileHandle) {
     try { await writeToHandle(buf); setDirty(false); log(auto ? 'Automatisch gespeichert' : 'In Excel gespeichert', fileHandle.name); persistLocal();
       autoErrGemeldet = false;
-      if (auto) { autoSaveAt = Date.now(); if (typeof updateSaveState === 'function') updateSaveState(); return true; }
-      toast('Datenbank gespeichert: ' + fileHandle.name); return true; }
+      lastSaveAt = Date.now(); lastSaveArt = auto ? 'auto' : 'manuell'; autoSaveAt = auto ? lastSaveAt : autoSaveAt;
+      if (typeof updateSaveState === 'function') updateSaveState();
+      if (!auto) toast('Datenbank gespeichert: ' + fileHandle.name); return true; }
     catch (e) { console.warn(e); const tot = handleTot(e), nm = fileHandle && fileHandle.name;
       if (tot) await forgetHandle();
       if (auto) { if (!autoErrGemeldet) { autoErrGemeldet = true; toast('Automatisches Speichern nicht möglich: ' + fehlerText(e, nm), 'err'); } return false; }

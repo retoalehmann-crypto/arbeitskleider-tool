@@ -1,9 +1,9 @@
 {
-  "version": "1.0.17",
+  "version": "1.0.18",
   "datum": "2026-12-25",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "9cee14d3d56869c0eb217a436c95ef092bb0f06ba8b07783074c102f633eb349",
+  "sha256": "361bcf4626c27610595a0e4f34930a05999e11a9d8d795bf009ca9a9de104852",
   "notizen": [
-    "Behoben: Die Filterknöpfe bei «Bestellungen» (Alle, Offen, Bestellt, Teilweise geliefert, Geliefert, Erledigt) haben nicht reagiert."
+    "Neu: Oben rechts wird immer die letzte Speicherung angezeigt – «automatisch gespeichert 10:46» oder «von Hand gespeichert 10:46». Wurde die Excel seit dem letzten Speichern im Tool anderswo gespeichert, steht beim Öffnen «zuletzt gespeichert» mit Datum und Uhrzeit. Beim Öffnen zeigt das Tool den Zeitpunkt der zuletzt gespeicherten Excel-Datei («zuletzt gespeichert»)."
   ]
 }

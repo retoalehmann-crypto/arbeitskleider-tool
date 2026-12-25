@@ -64,7 +64,7 @@ async def main():
         await connect(pg)
         st = await pg.evaluate("async()=>({ver:APP_VERSION, fh:!!fileHandle, w:await window.__writes(), files:await window.__files()})")
         print('start', st)
-        res['start'] = st['ver'] == '1.0.17' and st['fh'] and st['w'] >= 1
+        res['start'] = st['ver'] == '1.0.18' and st['fh'] and st['w'] >= 1
         # 1) Änderung -> automatisch gespeichert, ohne Toast
         await pg.evaluate("()=>{S.artikel.push({id:'A-T1',name:'Testartikel',code:'T1',kategorie:'Test',schnitt:'',typ:'textil',groessen:'S,M',aktiv:true,mindest:{}}); commit('Teständerung');}")
         w0 = await pg.evaluate('window.__writes()')
@@ -93,6 +93,9 @@ async def main():
         w4 = await pg.evaluate('window.__writes()')
         print('4 nachfrage', 'anderswo' in dlg, w4)
         res['4 nachfrage'] = 'anderswo' in dlg and w4 == w2 + 1
+        top4 = await pg.evaluate("()=>document.querySelector('#saveState').innerText")
+        print('4b anzeige', top4)
+        res['4b anzeige manuell'] = 'von Hand gespeichert' in top4 and 'automatisch gespeichert' not in top4
         # 5) zweites Fenster
         pg2 = await ctx.new_page()
         pg2.on('pageerror', lambda e: log.append('P2:' + str(e)))
