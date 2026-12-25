@@ -22,7 +22,7 @@ function bereichAusFunktion(st, fn) { /* Funktion -> Bereich gemäss Zuordnung; 
   const r = bereichRegeln(st || S).find(r => r.funktion.toLowerCase() === f);
   return r ? bereichOk(r.bereich) : 'tp';
 }
-const APP_VERSION = '1.0.15', APP_DATUM = '2026-12-24';
+const APP_VERSION = '1.0.16', APP_DATUM = '2026-12-25';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -146,6 +146,8 @@ let START_DATA = window.START_DATA; // von build.py injiziert
 let dirty = false;
 let fileHandle = null;
 let fileMeta = null; // { name, size, lastModified, since } der verbundenen Excel-Datei
+/* Automatisches Speichern / Schutz vor gleichzeitigen Änderungen */
+let unsereMtime = 0, fremdGeaendert = false, externGemeldet = false, saveLaeuft = false, autoSaveAt = 0, autoErrGemeldet = false;
 let dirHandle = null; // Ordner, in dem das Tool liegt (Tool und Excel immer im gleichen Ordner)
 let dbName = 'Arbeitskleider-Datenbank.xlsx'; // fester Dateiname im Tool-Ordner
 let ordnerWartet = false; // Ordner bekannt, Zugriff muss noch bestätigt werden
@@ -572,8 +574,15 @@ async function exportWorkbookWithOrg(s) {
   return wb.xlsx.writeBuffer();
 }
 async function trackFile(f) {
-  try { if (!f) { if (!fileHandle) return; f = await fileHandle.getFile(); } fileMeta = { name: f.name, size: f.size, lastModified: f.lastModified, since: new Date() }; }
+  try { if (!f) { if (!fileHandle) return; f = await fileHandle.getFile(); } fileMeta = { name: f.name, size: f.size, lastModified: f.lastModified, since: new Date() }; unsereMtime = f.lastModified || 0; fremdGeaendert = false; externGemeldet = false; }
   catch (e) { if (fileHandle) fileMeta = Object.assign(fileMeta || {}, { name: fileHandle.name, since: new Date() }); }
+}
+/* Wurde die Excel-Datei seit unserem letzten Laden/Speichern von anderswo verändert (z. B. anderes Fenster, anderer PC)? */
+async function pruefeExtern() {
+  if (!fileHandle || !unsereMtime || typeof fileHandle.getFile !== 'function') return false;
+  try { const f = await fileHandle.getFile(); if (f.lastModified && f.lastModified !== unsereMtime) fremdGeaendert = true; }
+  catch (e) { }
+  return fremdGeaendert;
 }
 
 /* Datei-Zugriff */
@@ -667,14 +676,29 @@ async function writeToHandle(buf) {
   fileHandle = fh;
   const w = await fh.createWritable(); await w.write(buf); await w.close(); await trackFile(); return true;
 }
-async function saveDatabase() {
+async function saveDatabase(opts) {
+  const auto = !!(opts && opts.auto);
+  if (saveLaeuft || !S) return false;
+  if (auto && !fileHandle) return false;              // ohne Ordner-Datei gibt es kein stilles Speichern (sonst Download)
+  if (fremdGeaendert && !auto) {
+    if (!await confirmDialog('Excel-Datei wurde anderswo geändert', '<p>Die Excel-Datei wurde seit dem letzten Laden oder Speichern an einem anderen Ort verändert (z. B. in einem anderen Fenster oder auf einem anderen PC). Wenn Sie jetzt speichern, werden diese Änderungen überschrieben.</p><p class="mb0">Besser: unter „Daten &amp; Excel“ → «Neu einlesen» wählen. Hier können Sie trotzdem speichern.</p>', 'Trotzdem speichern', true)) return false;
+  }
+  saveLaeuft = true;
+  try {
   const buf = await exportWorkbookWithOrg(S);
   if (fileHandle) {
-    try { await writeToHandle(buf); setDirty(false); log('In Excel gespeichert', fileHandle.name); persistLocal(); toast('Datenbank gespeichert: ' + fileHandle.name); return; }
-    catch (e) { console.warn(e); const tot = handleTot(e), nm = fileHandle && fileHandle.name; if (tot) await forgetHandle(); toast(fehlerText(e, nm), 'err'); }
+    try { await writeToHandle(buf); setDirty(false); log(auto ? 'Automatisch gespeichert' : 'In Excel gespeichert', fileHandle.name); persistLocal();
+      autoErrGemeldet = false;
+      if (auto) { autoSaveAt = Date.now(); if (typeof updateSaveState === 'function') updateSaveState(); return true; }
+      toast('Datenbank gespeichert: ' + fileHandle.name); return true; }
+    catch (e) { console.warn(e); const tot = handleTot(e), nm = fileHandle && fileHandle.name;
+      if (tot) await forgetHandle();
+      if (auto) { if (!autoErrGemeldet) { autoErrGemeldet = true; toast('Automatisches Speichern nicht möglich: ' + fehlerText(e, nm), 'err'); } return false; }
+      toast(fehlerText(e, nm), 'err'); return false; }
   }
   downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Arbeitskleider-Datenbank.xlsx');
   setDirty(false); persistLocal(); if (typeof render === 'function') render(); toast(fileHandle ? 'Zusätzlich als Sicherung heruntergeladen: Arbeitskleider-Datenbank.xlsx' : 'Datenbank als Datei heruntergeladen (Firefox-Modus). Legen Sie sie auf dem PC ab.');
+  } finally { saveLaeuft = false; }
 }
 function downloadBlob(blob, name) { const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(u); a.remove(); }, 500); }
 async function applyLoadedState(st, source) { S = st; persistLocal(); setDirty(false); if (typeof onStateLoaded === 'function') onStateLoaded(source); }

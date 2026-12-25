@@ -75,7 +75,7 @@ function confirmDialog(title, html, okLabel = 'Bestätigen', danger = false) {
 /* Zwei Bestätigungen hintereinander für Aktionen, die Daten unwiderruflich ändern */
 async function confirm2(t1, h1, ok1, t2, h2, ok2) { if (!await confirmDialog(t1, h1, ok1, true)) return false; return await confirmDialog(t2, h2, ok2, true); }
 function updateSaveState() {
-  const t = $('#saveState'); if (t) t.innerHTML = dirty ? `<span class="dot warn"></span> Änderungen nicht in Excel gespeichert` : `<span class="dot ok"></span> ${fileHandle ? 'Mit Excel-Datei verbunden' : 'Im Browser gesichert'}`;
+  const t = $('#saveState'); if (t) t.innerHTML = dirty ? `<span class="dot warn"></span> Änderungen nicht in Excel gespeichert${fileHandle ? ' – automatisch in < 1 Min.' : ''}` : `<span class="dot ok"></span> ${fileHandle ? 'Mit Excel-Datei verbunden' + (autoSaveAt ? ' · automatisch gespeichert ' + new Date(autoSaveAt).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }) : '') : 'Im Browser gesichert'}`;
   const sb = $('#dbState');
   if (sb) {
     const ok = fileHandle || (ordnerPickerOk() && dirHandle);
@@ -819,6 +819,7 @@ function viewDaten() {
   <div class="card"><div class="card-h"><h2>${ic('db', 'width="17"')} Excel-Datenbank</h2></div><div class="card-b">
    <p class="mt0">Alle Daten dieses Tools liegen in <b>einer Excel-Datei</b>. Diese Datei liegt immer im <b>gleichen Ordner wie das Tool</b>: Beim Öffnen wird sie automatisch eingelesen (wenn der Browser-Zugriff bestätigt ist), beim Speichern wird sie dort vollständig neu geschrieben.</p>
    <div class="info">${dirHandle ? `Verbunden mit: <b>${esc(dbName)}</b><br>Tool-Ordner: <b>${esc(ordnerText())}</b>${fileMeta && fileMeta.lastModified ? '<br>Excel zuletzt geändert: ' + dtText(fileMeta.lastModified) : ''}` : fileHandle ? `Verbunden mit: <b>${esc(fileHandle.name)}</b>${ort ? ' · Speicherort: <b>' + esc(ort) + '</b>' : ''}` : ordnerPickerOk() ? 'Noch nicht mit dem Tool-Ordner verbunden. Klicken Sie auf „Ordner mit dem Tool auswählen“.' : window.showOpenFilePicker ? 'Noch keine Datei verbunden. Bitte eine Datenbank öffnen oder speichern.' : 'Ihr Browser unterstützt kein direktes Speichern in eine Datei. Verwenden Sie „Excel herunterladen“ und legen Sie die Datei dann wieder über „Excel öffnen“ ab.'}</div>
+   <p class="small muted mt1 mb0">Änderungen werden jede Minute automatisch gespeichert, solange das Tool nur in einem Fenster geöffnet ist.</p>
    ${ordnerPickerOk() ? '<p class="small muted mt1 mb0">Jede Person, die Zugriff auf diesen Ordner hat (z. B. OneDrive-Teamordner oder Netzlaufwerk), öffnet das Tool aus diesem Ordner und wählt den Ordner beim ersten Start einmal aus. Danach arbeiten alle mit derselben Excel-Datei.</p>' : ''}
    ${dateiInfo}
    ${ordnerPickerOk() ? '' : `<div class="field mt1"><label for="fOrt">Ordner (Speicherort der Excel-Datei)</label><div class="row"><input type="text" id="fOrt" value="${esc(ort)}" placeholder="z. B. Z:\\Arbeitskleider" style="flex:1;min-width:220px"><button class="btn" data-act="db-ort-save">${ic('save')} Speichern</button></div><span class="hint">Wird zusätzlich in der Excel-Datei (Blatt Übersicht) abgelegt.</span></div>`}
@@ -921,6 +922,7 @@ function viewHilfe() {
   return `<div class="page help" style="max-width:860px"><div class="card"><div class="card-b">
   <h2 class="mt0" style="color:var(--petrol-dark)">Arbeitskleider-Tierpflege – Kurzanleitung</h2>
   <h3>Excel-Datenbank</h3><p>Das Tool ist eine lokale HTML-Datei und läuft ohne Internet. Alle Daten liegen in einer Excel-Datei (<code>.xlsx</code>), die als Datenbank dient. Das Tool liegt zusammen mit der Excel-Datei in einem gemeinsamen Ordner (z. B. OneDrive-Teamordner oder Netzlaufwerk). Beim ersten Start wählen Sie einmal den Ordner aus, in dem das Tool liegt; das Tool liest die Excel-Datei darin ein und speichert immer wieder dorthin. Bei jedem weiteren Start fragt Chrome einmal nach dem Zugriff („Änderungen zulassen“) – ein Klick genügt. So arbeiten alle Personen mit Zugriff auf den Ordner mit derselben Excel-Datei. Änderungen werden laufend im Browser zwischengespeichert; mit <span class="kbd">Strg+S</span> oder „Speichern“ werden sie in die Excel-Datei im Tool-Ordner geschrieben. Hat jemand anders inzwischen gespeichert, mit „Neu einlesen“ den neuesten Stand laden.</p>
+  <h3>Automatisches Speichern und nur ein Fenster</h3><p>Änderungen werden jede Minute automatisch in die Excel-Datei im Tool-Ordner gespeichert (oben rechts erscheint dann «automatisch gespeichert» mit Uhrzeit). Mit Strg+S oder «Speichern» wird sofort gespeichert. Damit sich nichts überschreibt, arbeitet das Tool nur in <b>einem Fenster</b> zur Zeit: Wird es in einem zweiten Fenster oder Tab geöffnet, erscheint eine Warnung. «Trotzdem weiterarbeiten» ist möglich, dann ist das automatische Speichern in diesem Fenster ausgeschaltet. Wird die Excel-Datei von einem anderen Ort verändert (z. B. anderer PC), pausiert das automatische Speichern und fragt beim Speichern nach.</p>
   <h3>Bereiche</h3><p>Das Tool wird für zwei Bereiche genutzt: <b>Tierpflege &amp; Handwerk</b> und <b>Verwaltung &amp; Shop</b>. Mit dem Umschalter oben in der Seitenleiste wählen Sie, für welchen Bereich Sie arbeiten; das Tool merkt sich die Wahl auf diesem PC. Mitarbeiter und Bestellungen werden pro Bereich geführt. Das <b>Lager ist gemeinsam</b>: Beide Bereiche greifen auf dieselben Artikel und denselben Bestand zu. Den Bereich eines Mitarbeiters ändern Sie im Mitarbeiterprofil. Neue Mitarbeiter bekommen den Bereich aus ihrer Funktion (Zuordnung unter „Daten &amp; Excel → Zuordnung Funktionen“, gespeichert in der Excel). Die Statistik zeigt den gewählten Bereich oder beide Bereiche zusammen.</p>
   <h3>Mitarbeiter</h3><p>Unter „Mitarbeiter“ legen Sie neue Mitarbeiter an und pflegen deren Grössen. Über „Als inaktiv setzen“ werden ausgetretene Mitarbeiter deaktiviert; sie bleiben mit ihrer Historie erhalten, erscheinen aber nicht mehr im Bestellformular. Grössenänderungen werden automatisch in der Grössenhistorie protokolliert.</p>
   <h3>Artikel</h3><p>Unter „Artikel“ legen Sie Artikel an, bearbeiten oder löschen sie. Löschen Sie einen Artikel, der in Bestellungen oder Ausgaben vorkommt, wird er stattdessen archiviert: Er verschwindet aus den Listen, der Verlauf bleibt erhalten. Archivierte Artikel können wieder aktiviert werden. Mindestbestände, Grössen, Kategorie und Schnitt pflegen Sie im Formular „Artikel bearbeiten“.</p>
@@ -1116,7 +1118,73 @@ document.addEventListener('change', e => {
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (S) saveDatabase(); } if (e.key === 'Escape') closeModal(); });
 
 /* ---------- Start ---------- */
+/* ---------- Nur ein Fenster gleichzeitig / automatisches Speichern ---------- */
+let zweitInstanz = false, zweitGemeldet = false;
+/* Sperre über die Web Locks API (Chrome): gilt für alle Fenster/Tabs im gleichen Browser-Profil. */
+function instanzSperren() {
+  return new Promise(res => {
+    if (!(navigator.locks && navigator.locks.request)) return res(true);
+    navigator.locks.request('zb_akl_instanz', { ifAvailable: true }, lock => {
+      res(!!lock);
+      if (lock) return new Promise(() => { });  // Sperre halten, bis das Fenster geschlossen wird
+    }).catch(() => res(true));
+  });
+}
+function zweitWarnung() {
+  if (document.getElementById('zweitWarn')) return;
+  const d = document.createElement('div'); d.id = 'zweitWarn';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(15,40,38,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px';
+  d.innerHTML = `<div role="alertdialog" aria-modal="true" style="background:#fff;border-radius:10px;max-width:520px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25);overflow:hidden">
+    <div style="background:#005C59;color:#fff;padding:14px 18px;font:600 16px system-ui,sans-serif">Tool bereits geöffnet</div>
+    <div style="padding:16px 18px;font:14px/1.5 system-ui,sans-serif;color:#222">
+      <p class="mt0">Das Arbeitskleider-Tool ist in einem anderen Fenster bereits geöffnet.</p>
+      <p class="mb0">Wenn in zwei Fenstern gleichzeitig gearbeitet wird, überschreiben sich die Änderungen beim Speichern. Bitte arbeiten Sie nur in einem Fenster.</p>
+    </div>
+    <div style="padding:12px 18px 16px;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid #eef0f2">
+      <button class="btn" id="zweitTrotz">Trotzdem hier weiterarbeiten</button>
+      <button class="btn primary" id="zweitZu">Dieses Fenster schliessen</button>
+    </div></div>`;
+  (document.body || document.documentElement).appendChild(d);
+  d.querySelector('#zweitZu').onclick = () => {
+    window.close(); setTimeout(() => { if (!window.closed) { d.querySelector('#zweitZu').textContent = 'Bitte diesen Tab schliessen (Strg+W)'; d.querySelector('#zweitTrotz').focus(); } }, 250);
+  };
+  d.querySelector('#zweitTrotz').onclick = () => {
+    d.remove(); zweitGemeldet = true;
+    const m = $('#main'); if (!m) return;
+    const bn = document.createElement('div'); bn.id = 'zweitBanner';
+    bn.innerHTML = '<span style="flex:1">Achtung: Das Tool ist bereits in einem anderen Fenster geöffnet. Änderungen können beim Speichern verloren gehen. <b>Das automatische Speichern ist in diesem Fenster ausgeschaltet.</b></span>';
+    bn.style.cssText = 'display:flex;gap:10px;align-items:center;margin:10px 24px 0;padding:10px 14px;background:#fff6df;border:1px solid #ecd9a6;border-left:4px solid #d39b12;border-radius:6px;font:13.5px/1.45 system-ui,sans-serif;color:#5b4608';
+    const x = document.createElement('button'); x.textContent = '×'; x.title = 'Schliessen'; x.style.cssText = 'background:none;border:0;font-size:20px;cursor:pointer;color:#8a7a4a';
+    x.onclick = () => bn.remove(); bn.appendChild(x);
+    const tb = $('.topbar'); if (tb && tb.nextSibling) tb.after(bn); else m.prepend(bn);
+  };
+}
+/* Das andere Fenster wurde geschlossen? Sperre übernehmen (alle 5 s prüfen, solange die Warnung offen ist) */
+function zweitUebernehmen() {
+  if (!zweitInstanz || !(navigator.locks && navigator.locks.request)) return;
+  navigator.locks.request('zb_akl_instanz', { ifAvailable: true }, lock => {
+    if (!lock) return;
+    zweitInstanz = false;
+    const bn = document.getElementById('zweitBanner'); if (bn) bn.remove();
+    const w = document.getElementById('zweitWarn'); if (w) w.remove();
+    toast('Das andere Fenster wurde geschlossen – das automatische Speichern ist wieder aktiv.');
+    updateSaveState();
+    return new Promise(() => { });
+  }).catch(() => { });
+}
+async function autoSpeichernTick() {
+  zweitUebernehmen();
+  if (!S || zweitInstanz || saveLaeuft || !dirty || !fileHandle) return;
+  if (await pruefeExtern()) {
+    if (!externGemeldet) { externGemeldet = true; toast('Die Excel-Datei wurde inzwischen an einem anderen Ort geändert (anderes Fenster oder anderer PC). Das automatische Speichern ist pausiert, damit nichts überschrieben wird. Unter „Daten & Excel“ «Neu einlesen» oder «Speichern» wählen.', 'warn'); }
+    return;
+  }
+  saveDatabase({ auto: true });
+}
 (async function init() {
+  if (!(await instanzSperren())) { zweitInstanz = true; zweitWarnung(); }
+  setInterval(zweitUebernehmen, 5000);
+  setInterval(autoSpeichernTick, Math.max(1000, Number(window.__zbAutoSaveMs) || 60000));
   try { (window.__zbUpdOk || UPDATER.ok)(); } catch (e) { } // Programme sind gestartet – vor dem Einlesen der Excel-Datei melden
   S = loadLocal();
   if (ordnerPickerOk()) {

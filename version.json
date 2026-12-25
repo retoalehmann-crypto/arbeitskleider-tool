@@ -1,10 +1,12 @@
 {
-  "version": "1.0.15",
-  "datum": "2026-12-24",
+  "version": "1.0.16",
+  "datum": "2026-12-25",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "791d1020f7dd51f03a2f9f19c8c38930e5e6d0e3040d39878b0b3417740811fd",
+  "sha256": "d79144aad4dce1ff240ee802acda89de1b3f2f34da151f4e7b0366c07e702b28",
   "notizen": [
-    "Startkontrolle nach einem Update vollständig korrigiert: Auch die Vorgängerversion konnte nach dem Update nach 30 Sekunden die Meldung «Die neue Version hat ein Problem gemeldet» einblenden. Diese wird jetzt von der laufenden Version zurückgenommen, sobald die Oberfläche gestartet ist. Mit Version 1.0.14 oder neuer auf dem PC erscheint sie von Anfang an nicht mehr.",
-    "Schlägt eine neue Version beim Start tatsächlich fehl, erscheint die Meldung weiterhin mit Knopf «Vorherige Version wiederherstellen»."
+    "Neu: Automatisches Speichern. Änderungen werden jede Minute automatisch in die Excel-Datei im Tool-Ordner gespeichert (nur wenn sich seit dem letzten Speichern etwas geändert hat). Oben rechts erscheint «automatisch gespeichert» mit Uhrzeit. Ist die Excel gerade nicht beschreibbar (z. B. in Excel geöffnet), kommt einmal eine Meldung und das Tool versucht es bei der nächsten Minute erneut.",
+    "Neu: Warnung, wenn das Tool bereits in einem anderen Fenster oder Tab geöffnet ist. Damit sich Änderungen nicht gegenseitig überschreiben, kann das zweite Fenster geschlossen werden. «Trotzdem hier weiterarbeiten» ist möglich; dort ist dann das automatische Speichern ausgeschaltet. Wird das andere Fenster geschlossen, wird das automatische Speichern wieder aktiv.",
+    "Schutz vor gleichzeitigem Speichern an verschiedenen Orten: Wurde die Excel-Datei inzwischen anderswo verändert (z. B. anderer PC über den Netzordner), pausiert das automatische Speichern mit Hinweis; beim manuellen Speichern wird nachgefragt.",
+    "Hilfe und «Daten & Excel» mit kurzer Erklärung ergänzt."
   ]
 }
