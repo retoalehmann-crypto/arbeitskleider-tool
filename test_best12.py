@@ -107,6 +107,20 @@ async def main():
         pdf = await pg.evaluate("""async ()=>{ const b = S.bestellungen.find(x=>x.lager); const d = pdfBestellung(b); const txt = d.output('datauristring'); const anyL = S.positionen.filter(p=>p.nr===b.nr).some(p=>p.l); return {bytes: txt.length, anyL}; }""")
         res['8 pdf'] = pdf['bytes'] > 1000 and not pdf['anyL']
         print('8: PDF', pdf)
+        # 8b) Statusfilter «Alle / Offen / Bestellt / ...» auf der Seite Bestellungen (v1.0.17)
+        await pg.evaluate("()=>go('bestellungen')"); await pg.wait_for_timeout(500)
+        fq = []
+        for i, er in [(2, 'offen'), (3, 'bestellt'), (4, 'teilweise geliefert'), (5, 'geliefert'), (6, 'erledigt')]:
+            await pg.click(f'.seg[data-act=best-q] button:nth-child({i})'); await pg.wait_for_timeout(300)
+            z = await pg.evaluate("()=>[...document.querySelectorAll('.tbl tbody tr')].filter(r=>r.dataset.act==='best-open').map(r=>r.dataset.id)")
+            st = await pg.evaluate("()=>document.querySelectorAll('.tbl tbody tr[data-act=best-open]').length ? [...document.querySelectorAll('.tbl tbody tr[data-act=best-open]')].map(r=>S.bestellungen.find(x=>x.nr===r.dataset.id).status) : []")
+            alle_st = [b['status'] for b in await pg.evaluate('()=>S.bestellungen')]
+            fq.append(await pg.evaluate('()=>UI.bestQ') == er and all(x == er for x in st) and (len(st) >= 1 or er not in alle_st))
+        await pg.click('.seg[data-act=best-q] button:nth-child(1)'); await pg.wait_for_timeout(300)
+        alle = await pg.evaluate("()=>[...document.querySelectorAll('.tbl tbody tr')].filter(r=>r.dataset.act==='best-open').length")
+        fq.append(await pg.evaluate('()=>UI.bestQ') == 'alle' and alle >= 2)
+        res['8b statusfilter'] = all(fq)
+        print('8b: Statusfilter', fq, 'alle:', alle)
         res['9 keine fehler'] = not errs
         if errs: print('FEHLER:', errs[:5])
         await ctx.close()

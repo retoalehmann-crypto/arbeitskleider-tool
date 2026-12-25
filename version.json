@@ -1,12 +1,9 @@
 {
-  "version": "1.0.16",
+  "version": "1.0.17",
   "datum": "2026-12-25",
   "datei": "Arbeitskleider-Tool.html",
-  "sha256": "33d5b1e32daa1d53256e808ff8df644657ae628a69ac0eeb5f08d51afa374073",
+  "sha256": "9cee14d3d56869c0eb217a436c95ef092bb0f06ba8b07783074c102f633eb349",
   "notizen": [
-    "Neu: Automatisches Speichern. Änderungen werden jede Minute automatisch in die Excel-Datei im Tool-Ordner gespeichert (nur wenn sich seit dem letzten Speichern etwas geändert hat). Oben rechts erscheint «automatisch gespeichert» mit Uhrzeit. Ist die Excel gerade nicht beschreibbar (z. B. in Excel geöffnet), kommt einmal eine Meldung und das Tool versucht es bei der nächsten Minute erneut.",
-    "Neu: Warnung, wenn das Tool bereits in einem anderen Fenster oder Tab geöffnet ist. Damit sich Änderungen nicht gegenseitig überschreiben, kann das zweite Fenster geschlossen werden. «Trotzdem hier weiterarbeiten» ist möglich; dort ist dann das automatische Speichern ausgeschaltet. Wird das andere Fenster geschlossen, wird das automatische Speichern wieder aktiv.",
-    "Schutz vor gleichzeitigem Speichern an verschiedenen Orten: Wurde die Excel-Datei inzwischen anderswo verändert (z. B. anderer PC über den Netzordner), pausiert das automatische Speichern mit Hinweis; beim manuellen Speichern wird nachgefragt.",
-    "Hilfe und «Daten & Excel» mit kurzer Erklärung ergänzt."
+    "Behoben: Die Filterknöpfe bei «Bestellungen» (Alle, Offen, Bestellt, Teilweise geliefert, Geliefert, Erledigt) haben nicht reagiert."
   ]
 }

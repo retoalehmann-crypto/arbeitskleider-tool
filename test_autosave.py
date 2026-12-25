@@ -64,7 +64,7 @@ async def main():
         await connect(pg)
         st = await pg.evaluate("async()=>({ver:APP_VERSION, fh:!!fileHandle, w:await window.__writes(), files:await window.__files()})")
         print('start', st)
-        res['start'] = st['ver'] == '1.0.16' and st['fh'] and st['w'] >= 1
+        res['start'] = st['ver'] == '1.0.17' and st['fh'] and st['w'] >= 1
         # 1) Änderung -> automatisch gespeichert, ohne Toast
         await pg.evaluate("()=>{S.artikel.push({id:'A-T1',name:'Testartikel',code:'T1',kategorie:'Test',schnitt:'',typ:'textil',groessen:'S,M',aktiv:true,mindest:{}}); commit('Teständerung');}")
         w0 = await pg.evaluate('window.__writes()')

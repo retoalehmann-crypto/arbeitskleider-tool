@@ -1058,7 +1058,7 @@ document.addEventListener('click', async e => {
     case 'cart-clear': if (await confirmDialog('Warenkorb leeren', 'Alle Positionen entfernen?', 'Leeren', true)) { UI.cart = []; render(); } return;
     case 'cart-finish': cartFinish(); return;
     case 'best-open': closeModal(); openBest(id); return;
-    case 'best-q': if (s) { UI.bestQ = s; render(); } return;
+    case 'best-q': { const b = e.target.closest('button[data-s]'); if (b) { UI.bestQ = b.dataset.s; render(); } return; }
     case 'best-wer': { const b = e.target.closest('button[data-v]'); if (b) { UI.wer = b.dataset.v; UI.addArt = ''; UI.addG = ''; render(); } return; }
     case 'pdf-best': { const b = S.bestellungen.find(x => x.nr === id); pdfBestellung(b).save('Bestellung_' + b.nr + '.pdf'); return; }
     case 'pdf-aus': { const b = S.bestellungen.find(x => x.nr === id); pdfAusgabe(b).save('Ausgabeliste_' + b.nr + '.pdf'); return; }
