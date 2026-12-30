@@ -1,3 +1,10 @@
+## 1.0.20
+- Neu: Menü «Offene Bestellungen MA» – Wünsche der Mitarbeiter aufnehmen (Mitarbeiter, Artikel, Grösse, Menge, Vermerk). Das Tool prüft automatisch, ob die Stück an Lager sind: Was an Lager ist, wird reserviert (bleibt im Bestand, ist aber für andere Bestellungen gesperrt) und ist abholbereit. Der Rest erscheint als «zu bestellen».
+- Neu: «Bestellen» an der Position oder «Fehlende bestellen» (Sammelbestellung) erstellt eine normale Bestellung für den Lieferanten mit PDF und Mail-Entwurf. Nach «Als bestellt» und «Lieferung erfassen» wird die Position automatisch abholbereit.
+- Neu: Jede Position bleibt offen, bis sie mit «Abgeben» abgegeben wird – Lagerbestand wird reduziert, Ausgabe beim Mitarbeiter eingetragen. Eine Anforderung ist erledigt, wenn alle Positionen abgegeben oder entfernt sind.
+- Neu: Reserve wird in der Bestellfunktion abgezogen (Lager verfügbar = Bestand − reserviert), im Lager als «reserviert» angezeigt, auf der Übersicht als Kennzahl.
+- Neu: Excel-Blatt «Offene Bestellungen MA»; beim Import werden Positionen aus Bestellungen wieder korrekt zugeordnet.
+
 ## 1.0.19
 - Neu: Das Tool arbeitet nur noch mit der verbundenen Excel-Datenbank. Ist beim Start die Excel-Datei im Tool-Ordner noch nicht verbunden (z. B. nach dem Neustart des PCs), erscheint ein Bildschirm «Excel-Datenbank verbinden»; arbeiten kann man erst danach. So gehen keine Änderungen verloren, weil im Browser gearbeitet wurde.
 - Verbessert: Der bekannte Tool-Ordner muss nur noch bestätigt werden (Chrome: «Zugriff zulassen»), ohne dass der Ordner neu gewählt werden muss.

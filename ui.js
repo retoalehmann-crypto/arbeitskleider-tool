@@ -28,14 +28,15 @@ const ICON = {
   tag: '<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/>',
   upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
   chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+  clip: '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><polyline points="9 14 11 16 15 12"/>',
   refresh: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>'
 };
 const ic = (n, s = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${s}>${ICON[n] || ''}</svg>`;
 
 const NAV = [
-  ['dashboard', 'dash', 'Übersicht'], ['mitarbeiter', 'users', 'Mitarbeiter'], ['lager', 'box', 'Lager'], ['artikel', 'tag', 'Artikel'], ['bestellen', 'cart', 'Bestellen'], ['bestellungen', 'list', 'Bestellungen'], ['statistik', 'chart', 'Statistik'], ['daten', 'db', 'Daten & Excel'], ['hilfe', 'help', 'Hilfe']
+  ['dashboard', 'dash', 'Übersicht'], ['mitarbeiter', 'users', 'Mitarbeiter'], ['lager', 'box', 'Lager'], ['artikel', 'tag', 'Artikel'], ['bestellen', 'cart', 'Bestellen'], ['anforderungen', 'clip', 'Offene Bestellungen MA'], ['bestellungen', 'list', 'Bestellungen'], ['statistik', 'chart', 'Statistik'], ['daten', 'db', 'Daten & Excel'], ['hilfe', 'help', 'Hilfe']
 ];
-const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail': 'Mitarbeiterprofil', lager: 'Lager', artikel: 'Artikel verwalten', bestellen: 'Bestellung erfassen', bestellungen: 'Bestellungen', statistik: 'Statistik', daten: 'Daten & Excel-Datenbank', hilfe: 'Hilfe' };
+const TITLES = { dashboard: 'Übersicht', mitarbeiter: 'Mitarbeiter', 'ma-detail': 'Mitarbeiterprofil', lager: 'Lager', artikel: 'Artikel verwalten', bestellen: 'Bestellung erfassen', anforderungen: 'Offene Bestellungen MA', bestellungen: 'Bestellungen', statistik: 'Statistik', daten: 'Daten & Excel-Datenbank', hilfe: 'Hilfe' };
 const STATUS_BADGE = { offen: 'warn', erledigt: 'ok', bestellt: 'petrol', 'teilweise geliefert': 'warn', geliefert: 'ok', storniert: 'grey' };
 
 let route = { view: 'dashboard', param: null };
@@ -52,7 +53,7 @@ function bdCell(aid, g, l, total) {
   const pb = bedarfProBereich(aid, g, l); const teile = BEREICHE.filter(b => pb[b.id]).map(b => `${esc(b.kurz === 'Tierpflege' ? 'TP' : 'VW')} <b>${pb[b.id]}</b>`);
   return `${total}${teile.length > 1 || (teile.length === 1 && !pb.tp) ? `<div class="small muted nw" style="font-weight:400">${teile.join(' · ')}</div>` : ''}`;
 }
-const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', maAlle: false, lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', wer: 'ma', addMenge: 1, addVermerk: '', nurProfil: true, statJahr: '', statBasis: 'auto', statBereich: lsGet('zb_akl_stat_bereich', 'akt'), bereich: lsGet('zb_akl_bereich', 'tp') };
+const UI = { maQ: '', maStatus: 'aktiv', maFn: 'alle', maAlle: false, lagQ: '', lagKat: 'alle', lagWarnOnly: false, expanded: new Set(), lagOpen: new Set(), artQ: '', artAktiv: 'aktiv', bestQ: 'alle', cart: [], cartNotiz: '', addMa: '', addArt: '', addG: '', addL: '', wer: 'ma', addMenge: 1, addVermerk: '', nurProfil: true, statJahr: '', statBasis: 'auto', statBereich: lsGet('zb_akl_stat_bereich', 'akt'), bereich: lsGet('zb_akl_bereich', 'tp'), anfFilter: 'offen', anfQ: '', anfBid: '', anfArt: '', anfG: '', anfL: 'Standard', anfMenge: 1, anfVermerk: '', anfNotiz: '' };
 
 /* ---------- Grundgerüst ---------- */
 function toast(msg, type = '') { const t = document.createElement('div'); t.className = 'toast ' + type; t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .3s'; setTimeout(() => t.remove(), 300); }, 3600); }
@@ -104,14 +105,15 @@ function render() {
   if (ordnerSperreAktiv() && !fileHandle) { $('#btnSaveTop').style.display = 'none'; $('#side').style.display = 'none'; $('#app').style.gridTemplateColumns = '1fr'; $('#title').textContent = 'Excel-Datenbank verbinden'; $('#nav').innerHTML = ''; $('#saveState').innerHTML = '<span class="dot warn"></span> Nicht mit Excel-Datenbank verbunden'; lastRenderKey = ''; $('#content').innerHTML = dbSperreHtml(); return; }
   const openBest = S.bestellungen.filter(b => bereichOk(b.bereich) === UI.bereich && (b.status === 'offen' || b.status === 'bestellt' || b.status === 'teilweise geliefert')).length;
   const nMind = mindestStatus().length;
+  const nAnf = S.anforderungen.filter(a => anfOffen(a) && bereichOk(a.bereich) === UI.bereich && anfPosVon(a).some(p => !p.storniert && anfPosStatus(p) !== 'abgegeben')).length;
   const sbs = $('#sideSub'); if (sbs) sbs.textContent = 'Arbeitskleider · ' + bereichKurz(UI.bereich);
-  $('#nav').innerHTML = `<div class="navsec">Bereich</div>` + bereichSw() + `<div class="navsec">Arbeitskleider</div>` + NAV.map(([v, i, l]) => `<a data-act="nav" data-v="${v}" class="${route.view === v || (v === 'mitarbeiter' && route.view === 'ma-detail') ? 'active' : ''}">${ic(i)}<span>${l}</span>${v === 'bestellungen' && openBest ? `<span class="badge warn">${openBest}</span>` : ''}${v === 'lager' && nMind ? `<span class="badge bad" title="Artikel unter Mindestbestand">${nMind}</span>` : ''}</a>`).join('');
+  $('#nav').innerHTML = `<div class="navsec">Bereich</div>` + bereichSw() + `<div class="navsec">Arbeitskleider</div>` + NAV.map(([v, i, l]) => `<a data-act="nav" data-v="${v}" class="${route.view === v || (v === 'mitarbeiter' && route.view === 'ma-detail') ? 'active' : ''}">${ic(i)}<span>${l}</span>${v === 'bestellungen' && openBest ? `<span class="badge warn">${openBest}</span>` : ''}${v === 'anforderungen' && nAnf ? `<span class="badge warn" title="Offene Bestellungen MA">${nAnf}</span>` : ''}${v === 'lager' && nMind ? `<span class="badge bad" title="Artikel unter Mindestbestand">${nMind}</span>` : ''}</a>`).join('');
   $('#title').textContent = TITLES[route.view] || '';
   const c = $('#content');
   const rk = route.view + '|' + (route.param || '') + '|' + UI.bereich + '|' + UI.statBereich;
   const sameView = rk === lastRenderKey; lastRenderKey = rk;
   const st = c.scrollTop, sl = c.scrollLeft;
-  const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, bestellungen: viewBestellungen, statistik: viewStatistik, daten: viewDaten, hilfe: viewHilfe };
+  const fns = { dashboard: viewDashboard, mitarbeiter: viewMitarbeiter, 'ma-detail': () => viewMaDetail(route.param), artikel: () => viewArtikel(), lager: viewLager, artikel: viewArtikel, bestellen: viewBestellen, anforderungen: viewAnforderungen, bestellungen: viewBestellungen, statistik: viewStatistik, daten: viewDaten, hilfe: viewHilfe };
   c.innerHTML = ordnerBanner() + ((fns[route.view] || viewDashboard)() || '');
   /* Gleiche Ansicht neu gezeichnet (z. B. Lager +/−): Scrollposition beibehalten, sonst nach oben */
   if (sameView) { c.scrollTop = st; c.scrollLeft = sl; } else c.scrollTop = 0;
@@ -170,6 +172,7 @@ function viewDashboard() {
    <div class="kpi"><div class="l">Grössen erfasst</div><div class="v">${zG}</div><div class="s">über ${AKTIVE_ARTIKEL().length} Artikel</div></div>
    <div class="kpi"><div class="l">Lagerbestand</div><div class="v">${bestTotal}</div><div class="s">${S.lager.filter(l => l.bestand > 0).length} Positionen mit Bestand</div></div>
    <div class="kpi ${open.length ? 'warn' : ''}"><div class="l">Offene Bestellungen</div><div class="v">${open.length}</div><div class="s">${bBereich.length} Bestellungen ${esc(bereichKurz(UI.bereich))}</div></div>
+   ${(() => { const nA = S.anforderungen.filter(a => anfOffen(a) && bereichOk(a.bereich) === UI.bereich).length; const m = anfOffenStk(); return `<div class="kpi ${nA ? 'warn' : ''}" style="cursor:pointer" data-act="nav" data-v="anforderungen"><div class="l">Offene Bestellungen MA</div><div class="v">${nA}</div><div class="s">${m.zub} zu bestellen · ${m.res} reserviert${m.gel ? ' · ' + m.gel + ' abholbereit' : ''}</div></div>`; })()}
    <div class="kpi ${fehl.length ? 'warn' : ''}"><div class="l">Bedarf über Lager</div><div class="v">${fehl.length}</div><div class="s">Bedarf ${esc(bereichKurz(UI.bereich))} · Hinweis, keine Fehlmenge</div></div>
    <div class="kpi ${ms.length ? 'bad' : ''}"><div class="l">Unter Mindestbestand</div><div class="v">${ms.length}</div><div class="s">${msFehl.length ? msFehl.length + ' Grössen nachbestellen' : (ms.length ? 'bereits bestellt' : 'Mindestbestände eingehalten')}</div></div>
   </div>
@@ -480,9 +483,9 @@ function viewLager() {
     const vari = vars.map(v => { const id = lagerKey(a.id, v.g, v.l); const best = lagerBestand(a.id, v.g, v.l); const b = bd[id] || 0; const md = mindestGet(a, v.g, v.l); const lowM = md > 0 && best < md; const offen = lagerOffenBestellt(a.id, v.g, v.l); const fehlM = lowM ? Math.max(0, md - best - offen) : 0; const bestelltM = lowM && fehlM === 0 && offen > 0;
       const gtxt = v.g === 'Einheitsgrösse' ? 'Einheitsgrösse' : (sm && v.l ? v.g + ' ' + v.l : v.g);
       const btnIssue = `<button class="btn sm" data-act="lag-issue" data-id="${esc(id)}" title="An Mitarbeiter ausgeben" ${best ? '' : 'disabled'}>${ic('user')}</button>`, btnMove = `<button class="btn sm" data-act="lag-move" data-id="${esc(id)}" title="Ein-/Ausgang erfassen">${ic('edit')}</button>`;
-      if (sm) return `<tr class="sub"><td colspan="${spanAll}" class="msub"><span class="chip ${best ? '' : 'empty'}">${esc(gtxt)}</span><span class="st"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b>${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span><span class="mindlbl">${md ? `<span class="mdcell ${fehlM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? (fehlM ? ' – es fehlen ' + fehlM + ' Stk' : ' – ' + offen + ' Stk bestellt') : ''}">${md}</span>` : '<span class="muted">Mind. –</span>'}</span>${fehlM ? `<span class="fl" title="Mindestbestand nicht erreicht">${fehlM} fehlt</span>` : (bestelltM ? `<span class="badge petrol" title="Schon bestellt – nicht doppelt nachbestellen">${offen} bestellt</span>` : '')}<span class="sp"></span><span class="nw">${btnIssue}${btnMove}</span></td></tr>`;
+      if (sm) return `<tr class="sub"><td colspan="${spanAll}" class="msub"><span class="chip ${best ? '' : 'empty'}">${esc(gtxt)}</span><span class="st"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b>${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span>${(() => { const r = reserviertMenge(a.id, v.g, v.l); return r ? `<span class="small" style="color:#2b6f7a;font-weight:600">${r} reserviert</span>` : ''; })()}<span class="mindlbl">${md ? `<span class="mdcell ${fehlM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? (fehlM ? ' – es fehlen ' + fehlM + ' Stk' : ' – ' + offen + ' Stk bestellt') : ''}">${md}</span>` : '<span class="muted">Mind. –</span>'}</span>${fehlM ? `<span class="fl" title="Mindestbestand nicht erreicht">${fehlM} fehlt</span>` : (bestelltM ? `<span class="badge petrol" title="Schon bestellt – nicht doppelt nachbestellen">${offen} bestellt</span>` : '')}<span class="sp"></span><span class="nw">${btnIssue}${btnMove}</span></td></tr>`;
       return `<tr class="sub"><td></td><td>${v.g === 'Einheitsgrösse' ? '<span class="chip">Einheitsgrösse</span>' : `<span class="chip ${best ? '' : 'empty'}">${esc(sm && v.l ? v.g + ' ' + v.l : v.g)}</span>`}</td><td>${esc(v.l || '')}</td>
-      <td class="num"><span class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b style="min-width:34px;text-align:center">${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span></td>
+      <td class="num"><span class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn sm icon ghost" data-act="lag-minus" data-id="${esc(id)}" title="Bestand −1" ${best ? '' : 'disabled'}>−</button><b style="min-width:34px;text-align:center">${best}</b><button class="btn sm icon ghost" data-act="lag-plus" data-id="${esc(id)}" title="Bestand +1">+</button></span>${(() => { const r = reserviertMenge(a.id, v.g, v.l); return r ? `<div class="small" style="color:#2b6f7a;font-weight:600" title="Für Offene Bestellungen MA reserviert">${r} reserviert</div>` : ''; })()}</td>
       <td class="num">${md ? `<span class="mdcell ${fehlM ? 'low' : ''}" title="Mindestbestand: ${md} Stk${lowM ? (fehlM ? ' – es fehlen ' + fehlM + ' Stk' : ' – ' + offen + ' Stk bestellt') : ''}">${md}</span>` : '<span class="muted">–</span>'}</td>
       <td class="num">${bdCell(a.id, v.g, v.l, b)}</td><td class="num ${fehlM ? 'low' : ''}">${fehlM || (bestelltM ? `<span class="badge petrol" title="Schon bestellt – nicht doppelt nachbestellen">bestellt</span>` : '')}</td>
       <td class="actions">${btnIssue}${btnMove}</td></tr>`; }).join('');
@@ -509,7 +512,7 @@ function viewLager() {
    <button class="btn" data-act="lag-entry">${ic('down')} Wareneingang</button>
    <button class="btn" data-act="nav" data-v="artikel" title="Artikel anlegen, bearbeiten, löschen">${ic('tag')} Artikel</button></div>
   <div class="card"><div class="tbl-wrap"><table class="tbl lager-tbl"><thead><tr><th>Artikel</th><th>Grösse</th><th>Länge</th><th class="num">Bestand</th><th class="num">Mindest</th><th class="num">Bedarf</th><th class="num">Fehlmenge</th><th></th></tr></thead>${blocks || '<tbody><tr><td colspan="8" class="empty">Keine Artikel gefunden.</td></tr></tbody>'}</table></div></div>
-  <div class="small muted mt1">${grp.length} Artikel · ${S.lager.reduce((a, l) => a + l.bestand, 0)} Stk im Lager · Artikel anklicken für die Grössen · ${warnCount} Artikel mit Warnung · „Bedarf“ = Anzahl aktive Mitarbeiter beider Bereiche mit dieser Grösse (Aufteilung TP = Tierpflege & Handwerk, VW = Verwaltung & Shop) · „Fehlmenge“ = Stück, die zum Mindestbestand fehlen (nur bei Artikeln mit Mindestbestand)</div></div>`;
+  <div class="small muted mt1">${grp.length} Artikel · ${S.lager.reduce((a, l) => a + l.bestand, 0)} Stk im Lager · Artikel anklicken für die Grössen · ${warnCount} Artikel mit Warnung · „Bedarf“ = Anzahl aktive Mitarbeiter beider Bereiche mit dieser Grösse (Aufteilung TP = Tierpflege & Handwerk, VW = Verwaltung & Shop) · „Fehlmenge“ = Stück, die zum Mindestbestand fehlen (nur bei Artikeln mit Mindestbestand) · „reserviert“ = Stk, die für Offene Bestellungen MA reserviert sind (bleiben im Bestand)</div></div>`;
 }
 /* Mindestbestände pro Grösse */
 function openMindest(aid) {
@@ -653,7 +656,7 @@ async function deleteArtikel(aid) {
 /* ---------- Bestellen ---------- */
 function cartCalc() {
   const avail = {};
-  return UI.cart.map(c => { const k = lagerKey(c.aid, c.g, c.l); const best = lagerBestand(c.aid, c.g, c.l); if (c.lager) return { ...c, bestand: best, frei: 0, ausLager: 0, zuBestellen: c.menge }; const used = avail[k] || 0; const frei = Math.max(0, best - used); const aus = Math.min(c.menge, frei); avail[k] = used + aus; return { ...c, bestand: best, frei, ausLager: aus, zuBestellen: c.menge - aus }; });
+  return UI.cart.map(c => { const k = lagerKey(c.aid, c.g, c.l); const best = lagerBestand(c.aid, c.g, c.l); if (c.lager) return { ...c, bestand: best, frei: 0, ausLager: 0, zuBestellen: c.menge }; const used = avail[k] || 0; const frei = Math.max(0, best - used - reserviertMenge(c.aid, c.g, c.l)); const aus = Math.min(c.menge, frei); avail[k] = used + aus; return { ...c, bestand: best, frei, ausLager: aus, zuBestellen: c.menge - aus }; });
 }
 function profilGroesse(m, a) { /* Grösse aus dem Mitarbeiterprofil, falls im Artikel vorhanden */
   const pv = m && a && m.groessen && m.groessen[a.id]; if (!pv || !pv.g) return '';
@@ -719,8 +722,9 @@ function calcAdd() {
   else {
     const used = cartCalc().filter(c => !c.lager && lagerKey(c.aid, c.g, c.l) === lagerKey(a.id, UI.addG, '')).reduce((s, c) => s + c.ausLager, 0);
     const best = lagerBestand(a.id, UI.addG, '');
-    const frei = Math.max(0, best - used);
+    const frei = Math.max(0, best - used - reserviertMenge(a.id, UI.addG, ''));
     $('#cLager').textContent = best; $('#cAus').textContent = Math.min(n, frei); $('#cBest').textContent = n - Math.min(n, frei);
+    const rv = reserviertMenge(a.id, UI.addG, ''); if (rv) $('#cLager').title = rv + ' Stk für Offene Bestellungen MA reserviert'; $('#cLager').textContent = best + (rv ? ' (' + rv + ' reserviert)' : '');
   }
   if (werL) { $('#addProfil').innerHTML = UI.addG ? 'Die bestellten Stück kommen nach der Lieferung in den Lagerbestand.' : ''; return; }
   const pv = m && m.groessen && m.groessen[a.id]; const pg = profilGroesse(m, a);
@@ -770,6 +774,173 @@ function showBestResult(nr) {
     footer: `${toBest ? `<button class="btn" data-act="pdf-best" data-id="${nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')} Bestellung PDF</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button>` : ''}${aus ? `<button class="btn" data-act="pdf-aus" data-id="${nr}" title="Ausgabeliste für die Mitarbeiter (PDF)">${ic('user-check')} Ausgabeliste PDF</button><button class="btn" data-act="eml-aus" data-id="${nr}">${ic('mail')} Mail Ausgabe</button>` : ''}<button class="btn primary" data-act="best-open" data-id="${nr}">Zur Bestellung</button>` });
 }
 
+/* ---------- Offene Bestellungen MA (Anforderungen der Mitarbeiter) ---------- */
+function anfAktiveMA() { return S.mitarbeiter.filter(m => m.status === 'aktiv').sort((x, y) => maName(x).localeCompare(maName(y), 'de')); }
+function anfGruppen() {
+  const q = (UI.anfQ || '').toLowerCase();
+  let list = S.anforderungen.filter(a => bereichOk(a.bereich) === UI.bereich);
+  list = list.filter(a => UI.anfFilter === 'alle' ? true : UI.anfFilter === 'offen' ? anfOffen(a) : !anfOffen(a));
+  if (q) list = list.filter(a => { const ps = anfPosVon(a); return (a.id + ' ' + (a.name || '') + ' ' + (a.notiz || '') + ' ' + ps.map(p => { const ar = ARTIKEL(p.aid) || {}; return (ar.name || '') + ' ' + (ar.code || '') + ' ' + p.g + ' ' + (p.l || ''); }).join(' ')).toLowerCase().includes(q); });
+  return list.sort((a, b) => b.id.localeCompare(a.id));
+}
+function anfOffenStk() { const m = { zub: 0, best: 0, res: 0, gel: 0 }; S.anfPos.forEach(p => { if (!anfOffen(ANF(p.anf) || {}) || bereichOk((ANF(p.anf) || {}).bereich) !== UI.bereich) return; const st = anfPosStatus(p); const r = Math.max(0, (p.menge || 0) - (p.abgegeben || 0)); if (st === 'zu bestellen') m.zub += r; else if (st === 'bestellt' || st === 'teilweise geliefert') m.best += r; else if (st === 'abholbereit') { if (p.reserviert) m.res += r; else m.gel += r; } }); return m; }
+function viewAnforderungen() {
+  const grp = anfGruppen(); const st = anfOffenStk();
+  const nOffen = S.anforderungen.filter(a => bereichOk(a.bereich) === UI.bereich && anfOffen(a)).length;
+  const nErledigt = S.anforderungen.filter(a => bereichOk(a.bereich) === UI.bereich && !anfOffen(a)).length;
+  const nZub = S.anfPos.filter(p => anfPosStatus(p) === 'zu bestellen' && anfOffen(ANF(p.anf) || {}) && bereichOk((ANF(p.anf) || {}).bereich) === UI.bereich).length;
+  const blocks = grp.map(a => {
+    const ps = anfPosVon(a).sort((x, y) => x.id.localeCompare(y.id, 'de', { numeric: true }));
+    const aktive = ps.filter(p => !p.storniert);
+    const gesamt = aktive.reduce((s, p) => s + (p.menge || 0), 0), gab = aktive.reduce((s, p) => s + (p.abgegeben || 0), 0);
+    const sts = aktive.map(p => anfPosStatus(p)); const alleSt = sts.length ? (sts.every(x => x === 'abgegeben') ? 'abgegeben' : (sts.includes('zu bestellen') ? 'zu bestellen' : (sts.includes('bestellt') || sts.includes('teilweise geliefert')) ? 'bestellt' : 'abholbereit')) : 'storniert';
+    const rows = ps.map(p => { const ar = ARTIKEL(p.aid) || {}; const s2 = anfPosStatus(p); const rest = Math.max(0, (p.menge || 0) - (p.abgegeben || 0));
+      const canDel = !p.storniert && !(p.abgegeben > 0) && (!p.bestelltNr || bestStatus(p.bestelltNr) === 'storniert');
+      const acts = p.storniert ? '' : `${s2 === 'zu bestellen' ? `<button class="btn sm primary" data-act="anf-pos-best" data-id="${esc(p.id)}" title="Diese Position beim Lieferanten bestellen">${ic('cart')} Bestellen</button>` : ''}${s2 === 'abholbereit' ? `<button class="btn sm primary" data-act="anf-give" data-id="${esc(p.id)}" title="Stück aus Lager abgeben">${ic('check')} Abgeben</button>` : ''}${p.abgegeben > 0 && rest > 0 && s2 !== 'abholbereit' ? `<button class="btn sm" data-act="anf-give" data-id="${esc(p.id)}" title="Bereits verfügbare Stück abgeben">Abgeben (${rest} offen)</button>` : ''}${canDel ? `<button class="btn sm icon ghost" data-act="anf-pos-del" data-id="${esc(p.id)}" title="Position entfernen">${ic('x')}</button>` : ''}`;
+      const bestL = p.bestelltNr && bestStatus(p.bestelltNr) !== 'storniert' ? `<a class="small" data-act="best-open" data-id="${esc(p.bestelltNr)}" style="cursor:pointer" title="Bestellung öffnen">${esc(p.bestelltNr)}</a>` : (p.bestelltNr ? '<span class="small muted">Bestellung storniert</span>' : '');
+      return `<tr class="${p.storniert ? 'archived' : ''}"><td><b>${esc(ar.name || p.aid)}</b><div class="small muted">${esc(ar.code || '')}${p.vermerk ? ' · ' + esc(p.vermerk) : ''}</div></td><td><span class="chip">${esc(groessenText(p.g, p.l))}</span></td><td class="num">${p.menge}${p.abgegeben ? `<div class="small muted">${p.abgegeben} abgegeben</div>` : ''}</td><td><span class="badge ${ANF_STATUS[s2] || 'grey'}">${esc(anfStatusText(p))}</span></td><td class="small">${bestL}</td><td class="actions">${acts}</td></tr>`; }).join('');
+    const canStorno = aktive.every(p => !(p.abgegeben > 0) && (!p.bestelltNr || bestStatus(p.bestelltNr) === 'storniert'));
+    const kopfActs = `${anfOffen(a) ? `<button class="btn sm" data-act="anf-add-pos" data-id="${a.id}">${ic('plus')} Position</button>${canStorno && aktive.length ? `<button class="btn sm ghost" data-act="anf-storno" data-id="${a.id}" title="Ganze Anforderung entfernen">Anforderung entfernen</button>` : ''}` : ''}`;
+    return `<div class="card mt2" data-anf="${a.id}"><div class="card-h" style="flex-wrap:wrap;gap:8px"><h2 style="font-size:15px">${ic('clip', 'width="16"')} ${a.id} · ${esc(a.name || '')}</h2><span class="badge ${ANF_STATUS[alleSt] || 'grey'}">${alleSt}</span><span class="small muted">${fmtDate(a.datum)} · ${aktive.length ? gab + ' von ' + gesamt + ' Stk abgegeben' : 'storniert'}${a.erledigtAm ? ' · erledigt ' + fmtDate(a.erledigtAm) : ''}${a.notiz ? ' · ' + esc(a.notiz) : ''}</span><div class="spacer"></div>${kopfActs}</div>
+     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Artikel</th><th>Grösse</th><th class="num">Menge</th><th>Status</th><th>Bestellnr.</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }).join('');
+  const seg = (v, l) => `<button data-v="${v}" class="${UI.anfFilter === v ? 'on' : ''}">${esc(l)}</button>`;
+  return `<div class="page">
+  <div class="grid kpis">
+   <div class="kpi ${nOffen ? 'warn' : ''}"><div class="l">Offene Anforderungen</div><div class="v">${nOffen}</div><div class="s">${esc(bereichKurz(UI.bereich))} · ${nErledigt} erledigt</div></div>
+   <div class="kpi ${st.zub ? 'bad' : ''}"><div class="l">Zu bestellen</div><div class="v">${st.zub}</div><div class="s">${nZub} ${nZub === 1 ? 'Position' : 'Positionen'} nicht an Lager</div></div>
+   <div class="kpi ${st.best ? 'warn' : ''}"><div class="l">Beim Lieferanten bestellt</div><div class="v">${st.best}</div><div class="s">Stk noch nicht geliefert</div></div>
+   <div class="kpi ${st.res + st.gel ? 'ok' : ''}"><div class="l">Abholbereit</div><div class="v">${st.res + st.gel}</div><div class="s">${st.res} reserviert${st.gel ? ' · ' + st.gel + ' geliefert' : ''}</div></div>
+  </div>
+  <div class="toolbar mt2">
+   <div class="seg" data-act="anf-filter">${seg('offen', 'Offen (' + nOffen + ')')}${seg('erledigt', 'Erledigt (' + nErledigt + ')')}${seg('alle', 'Alle')}</div>
+   <div class="search">${ic('search')}<input type="text" id="anfQ" placeholder="Name, AN-Nr., Artikel, Grösse" value="${esc(UI.anfQ)}"></div>
+   <div class="spacer"></div>
+   ${nZub ? `<button class="btn" data-act="anf-best-open" title="Alle Positionen, die nicht an Lager sind, beim Lieferanten bestellen">${ic('cart')} Fehlende bestellen <span class="badge bad">${nZub}</span></button>` : ''}
+   <button class="btn primary" data-act="anf-new">${ic('plus')} Neue Bestellung MA</button></div>
+  ${blocks || `<div class="card mt2"><div class="empty">${ic('clip')}<div class="mt1">${S.anforderungen.length ? 'Keine Anforderungen in diesem Filter.' : 'Noch keine Bestellungen von Mitarbeitern erfasst.'}</div>${UI.anfFilter !== 'offen' ? '' : '<button class="btn primary mt1" data-act="anf-new">' + ic('plus') + ' Neue Bestellung MA</button>'}</div></div>`}
+  <div class="small muted mt1">Wünsche der Mitarbeiter werden erfasst und bleiben offen, bis die Stück abgegeben sind. An Lager: Die Stück werden <b>reserviert</b> (bleiben im Lager, sind aber für andere Bestellungen gesperrt) und sind abholbereit. Nicht an Lager: «Bestellen» oder «Fehlende bestellen» erstellt eine Bestellung für den Lieferanten – nach der Lieferung erscheint die Position als abholbereit.</div></div>`;
+}
+function anfFormBody(anf) {
+  const akt = anfAktiveMA(); const arts = S.artikel.filter(a => a.aktiv !== false).sort((x, y) => x.name.localeCompare(y.name, 'de'));
+  const a = ARTIKEL(UI.anfArt) || arts[0]; const m = anf ? MA(anf.ma) : MA(UI.anfBid);
+  if (a && !ARTIKEL(UI.anfArt)) UI.anfArt = a.id;
+  const gs = a ? artikelGroessen(a) : [];
+  if (UI.anfG && !gs.includes(UI.anfG)) UI.anfG = '';
+  if (!anf && m && a && !UI.anfG) UI.anfG = profilGroesse(m, a) || '';
+  if (!anf && m && !UI.anfMenge) UI.anfMenge = 1;
+  return `<div class="form-grid">
+   <div class="field full"><label>Mitarbeiter *</label>${anf ? `<div class="info" style="margin:0"><b>${esc(anf.name)}</b> · ${esc(anf.id)}</div>` : `<select id="anfMa">${akt.map(x => `<option value="${x.id}" ${x.id === UI.anfBid ? 'selected' : ''}>${esc(maName(x))} (${esc(bereichKurz(x.bereich))})${x.funktion ? ' · ' + esc(x.funktion) : ''}</option>`).join('') || '<option value="">Keine aktiven Mitarbeiter</option>'}</select>`}</div>
+   <div class="field full"><label>Artikel *</label><select id="anfArt">${arts.map(x => `<option value="${x.id}" ${a && x.id === a.id ? 'selected' : ''}>${esc(x.name)}${x.code ? ' (' + esc(x.code) + ')' : ''}</option>`).join('') || '<option value="">Keine Artikel</option>'}</select></div>
+   <div class="field"><label>Grösse *</label><select id="anfG"><option value="">Grösse wählen</option>${gs.map(g => `<option value="${esc(g)}" ${UI.anfG === g ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select></div>
+   <div class="field"><label>Länge</label><select id="anfL" ${a && hasLaenge(a) ? '' : 'disabled'}>${LAENGEN.map(l => `<option ${UI.anfL === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+   <div class="field"><label>Menge</label><input type="number" id="anfMenge" min="1" value="${UI.anfMenge || 1}"></div>
+   <div class="field"><label>Vermerk</label><input type="text" id="anfVermerk" value="${esc(UI.anfVermerk)}" placeholder="optional"></div>
+   ${anf ? '' : `<div class="field full"><label>Notiz zur Anforderung</label><input type="text" id="anfNotiz" value="${esc(UI.anfNotiz)}" placeholder="optional, z. B. gewünscht bis Freitag"></div>`}
+   <div class="full"><div class="calc" id="anfCalc"><div><div class="l">An Lager</div><div class="v" id="anfBest">–</div></div><div><div class="l">Reserviert (andere)</div><div class="v" id="anfRes">–</div></div><div><div class="l">Aus Lager / bestellen</div><div class="v" id="anfErg">–</div></div></div><div class="small mt1" id="anfInfo"></div></div>
+   <div class="full small muted" id="anfProfil"></div></div>`;
+}
+function openAnfForm(aid) {
+  const anf = aid ? ANF(aid) : null;
+  const akt = anfAktiveMA(); const arts = S.artikel.filter(a => a.aktiv !== false);
+  if (!anf) {
+    if (!MA(UI.anfBid) || MA(UI.anfBid).status !== 'aktiv' || bereichOk(MA(UI.anfBid).bereich) !== UI.bereich) UI.anfBid = akt.find(x => bereichOk(x.bereich) === UI.bereich) ? akt.find(x => bereichOk(x.bereich) === UI.bereich).id : '';
+    if (!ARTIKEL(UI.anfArt)) UI.anfArt = arts[0] ? arts[0].id : '';
+  } else { UI.anfArt = ''; }
+  UI.anfG = ''; UI.anfL = LAENGEN.includes(UI.anfL) ? UI.anfL : 'Standard'; UI.anfMenge = 1; UI.anfVermerk = ''; UI.anfNotiz = '';
+  const body = anfFormBody(anf);
+  openModal({ title: anf ? 'Position hinzufügen – ' + anf.id : 'Neue Bestellung MA', body, footer: `<div class="small muted" style="flex:1;margin-right:10px">Das Tool prüft, ob die Stück an Lager sind: Was an Lager ist, wird reserviert (abholbereit); der Rest muss bestellt werden.</div><button class="btn" data-act="modal-close">Abbrechen</button><button class="btn primary" data-act="anf-save" data-id="${aid || ''}">${ic('check')} ${anf ? 'Position hinzufügen' : 'Bestellung aufnehmen'}</button>` });
+  modalEl._anf = anf;
+  const upd = () => anfCalc(anf);
+  const gsFill = () => { const a = ARTIKEL(UI.anfArt); const g = $('#anfG'); g.innerHTML = '<option value="">Grösse wählen</option>' + (a ? artikelGroessen(a).map(x => `<option value="${esc(x)}" ${UI.anfG === x ? 'selected' : ''}>${esc(x)}</option>`).join('') : ''); $('#anfL').disabled = !(a && hasLaenge(a)); };
+  if ($('#anfMa')) $('#anfMa').addEventListener('change', () => { UI.anfBid = $('#anfMa').value; const m = MA(UI.anfBid); UI.anfG = profilGroesse(m, ARTIKEL(UI.anfArt)) || ''; gsFill(); upd(); });
+  $('#anfArt').addEventListener('change', () => { UI.anfArt = $('#anfArt').value; const m = anf ? MA(anf.ma) : MA(UI.anfBid); UI.anfG = profilGroesse(m, ARTIKEL(UI.anfArt)) || ''; gsFill(); upd(); });
+  $('#anfG').addEventListener('change', () => { UI.anfG = $('#anfG').value; upd(); });
+  $('#anfL').addEventListener('change', () => { UI.anfL = $('#anfL').value; upd(); });
+  $('#anfMenge').addEventListener('input', () => { UI.anfMenge = Math.max(1, parseInt($('#anfMenge').value || '1', 10) || 1); upd(); });
+  $('#anfVermerk').addEventListener('input', () => { UI.anfVermerk = $('#anfVermerk').value; });
+  if ($('#anfNotiz')) $('#anfNotiz').addEventListener('input', () => { UI.anfNotiz = $('#anfNotiz').value; });
+  upd();
+}
+function anfCalc(anf) {
+  const a = ARTIKEL(UI.anfArt); if (!a) return; const m = anf ? MA(anf.ma) : MA(UI.anfBid);
+  const l = hasLaenge(a) ? UI.anfL : ''; const n = Math.max(1, UI.anfMenge || 1);
+  if (!UI.anfG) { ['#anfBest', '#anfRes', '#anfErg'].forEach(s => { const e = $(s); if (e) e.textContent = '–'; }); $('#anfInfo').innerHTML = 'Bitte eine Grösse wählen'; }
+  else { const best = lagerBestand(a.id, UI.anfG, l); const res = reserviertMenge(a.id, UI.anfG, l); const frei = Math.max(0, best - res); const aus = Math.min(n, frei), zub = n - aus;
+    $('#anfBest').textContent = best; $('#anfRes').textContent = res; $('#anfErg').textContent = aus + ' / ' + zub;
+    $('#anfInfo').innerHTML = zub ? (aus ? `<span class="badge ok">${aus} Stk</span> werden reserviert und sind abholbereit, <span class="badge bad">${zub} Stk</span> müssen bestellt werden.` : `<span class="badge bad">Nicht an Lager</span> – die Stück werden in eine Bestellung für den Lieferanten übernommen.`) : `<span class="badge ok">${aus} Stk an Lager</span> – werden reserviert und sind nach dem Speichern abholbereit.`; }
+  const pv = m && m.groessen && m.groessen[a.id]; const pg = profilGroesse(m, a);
+  $('#anfProfil').innerHTML = !m ? '' : (pv && pv.g ? `Hinterlegte Grösse von ${esc(maName(m))}: <b>${esc(pv.g)}</b>${pg ? '' : ' (nicht im Sortiment)'}${UI.anfG && normSize(pv.g) !== normSize(UI.anfG) ? ' <span class="badge warn">abweichend</span>' : ''}` : `<span class="badge warn">Keine Grösse hinterlegt – bitte eine Grösse wählen</span>`);
+}
+function saveAnf(aid) {
+  const anf = aid ? ANF(aid) : null;
+  const m = anf ? MA(anf.ma) : MA(UI.anfBid);
+  const a = ARTIKEL(UI.anfArt); const g = UI.anfG; const l = a && hasLaenge(a) ? UI.anfL : '';
+  const n = Math.max(1, parseInt($('#anfMenge').value || '1', 10) || 1); const vermerk = $('#anfVermerk').value.trim();
+  if (!m || m.status !== 'aktiv') { toast('Bitte einen aktiven Mitarbeiter wählen', 'err'); return; }
+  if (!a) { toast('Bitte einen Artikel wählen', 'err'); return; }
+  if (!g) { toast('Bitte eine Grösse wählen', 'err'); return; }
+  let A = anf;
+  if (!A) { A = { id: nextAnfNr(), datum: today(), ma: m.id, name: maName(m), bereich: bereichOk(m.bereich), notiz: ($('#anfNotiz') || { value: '' }).value.trim(), erledigtAm: '', storniert: false }; S.anforderungen.push(A); }
+  const frei = Math.max(0, lagerBestand(a.id, g, l) - reserviertMenge(a.id, g, l));
+  const res = Math.min(n, frei), zub = n - res;
+  const nextId = () => A.id + '-' + (S.anfPos.filter(p => p.anf === A.id).reduce((mx, p) => Math.max(mx, parseInt(String(p.id).split('-').pop(), 10) || 0), 0) + 1);
+  const mk = (menge, reserviert) => S.anfPos.push({ id: nextId(), anf: A.id, aid: a.id, g, l: l || '', menge, vermerk, reserviert, bestelltNr: '', abgegeben: 0, abgegebenAm: '', storniert: false });
+  if (res) mk(res, true); if (zub) mk(zub, false);
+  anfErledigtSetzen(A);
+  commit(anf ? 'Position zu Offene Bestellungen MA' : 'Offene Bestellungen MA aufgenommen', `${A.id} ${A.name}: ${a.name} ${groessenText(g, l)} × ${n}${res ? ' – ' + res + ' reserviert' : ''}${zub ? ' – ' + zub + ' zu bestellen' : ''}`);
+  closeModal(); UI.anfMenge = 1; UI.anfVermerk = ''; UI.anfNotiz = ''; render();
+  if (zub) toast(`${res ? res + ' Stk reserviert (abholbereit) · ' : ''}${zub} Stk zu bestellen – «Fehlende bestellen» erstellt die Bestellung`, 'warn'); else toast(`${res} Stk reserviert – abholbereit für ${A.name}`);
+}
+async function anfPosStorno(pid) {
+  const p = S.anfPos.find(x => x.id === pid); if (!p) return; const A = ANF(p.anf); const ar = ARTIKEL(p.aid) || {};
+  if (!await confirmDialog('Position entfernen', `<p>${esc(ar.name || p.aid)} ${esc(groessenText(p.g, p.l))} × ${p.menge} für <b>${esc(A ? A.name : '')}</b> entfernen?</p><p class="small muted">Eine allfällige Reservierung wird aufgehoben. Die Position bleibt in der Excel-Historie.</p>`, 'Entfernen', true)) return;
+  p.storniert = true; p.reserviert = false; if (A) anfErledigtSetzen(A);
+  commit('Position Offene Bestellungen MA entfernt', `${p.anf}: ${ar.name || p.aid} ${groessenText(p.g, p.l)}`); render();
+}
+async function anfAnfStorno(aid) {
+  const A = ANF(aid); if (!A) return; const ps = anfPosVon(A).filter(p => !p.storniert);
+  if (!await confirmDialog('Anforderung entfernen', `<p>Die Anforderung <b>${A.id}</b> von <b>${esc(A.name)}</b> mit ${ps.length} ${ps.length === 1 ? 'Position' : 'Positionen'} entfernen?</p><p class="small muted">Reservierungen werden aufgehoben. Die Anforderung bleibt in der Excel-Historie.</p>`, 'Entfernen', true)) return;
+  ps.forEach(p => { p.storniert = true; p.reserviert = false; }); anfErledigtSetzen(A);
+  commit('Offene Bestellungen MA entfernt', A.id + ' ' + A.name); render();
+}
+function openAnfAbgabe(pid) {
+  const p = S.anfPos.find(x => x.id === pid); if (!p) return; const A = ANF(p.anf); const ar = ARTIKEL(p.aid) || {};
+  const best = lagerBestand(p.aid, p.g, p.l); const rest = Math.max(0, (p.menge || 0) - (p.abgegeben || 0));
+  openModal({ title: 'Abgeben – ' + (ar.name || p.aid), body: `<div class="info mb1">${A ? `<b>${esc(A.name)}</b> · ` : ''}${esc(A ? A.id : '')}${p.vermerk ? ' · ' + esc(p.vermerk) : ''}</div>
+   <div class="form-grid"><div class="field"><label>Artikel</label><div>${esc(ar.name || p.aid)} <span class="chip">${esc(groessenText(p.g, p.l))}</span></div></div><div class="field"><label>An Lager</label><div><b>${best}</b> Stk</div></div>
+   <div class="field"><label>Menge abgeben</label><input type="number" id="agMenge" min="1" max="${Math.min(rest, Math.max(best, 1))}" value="${Math.min(rest, Math.max(best, 1))}"></div><div class="field"><label>Offen</label><div>${rest} Stk</div></div></div>
+   ${best < rest ? `<div class="small muted mt1">Es sind nur ${best} Stk an Lager. Die übrigen ${rest - best} Stk bleiben offen, bis die Lieferung eingetroffen ist.</div>` : ''}`,
+    footer: `<button class="btn" data-act="modal-close">Abbrechen</button><button class="btn primary" data-act="anf-give-save" data-id="${esc(p.id)}" ${best ? '' : 'disabled'}>${ic('check')} Als abgegeben eintragen</button>` });
+}
+function saveAnfAbgabe(pid) {
+  const p = S.anfPos.find(x => x.id === pid); if (!p) return; const A = ANF(p.anf) || {};
+  const best = lagerBestand(p.aid, p.g, p.l); const rest = Math.max(0, (p.menge || 0) - (p.abgegeben || 0));
+  const n = Math.max(1, Math.min(rest, parseInt($('#agMenge').value || '0', 10) || 1));
+  if (n > best) { toast('Nicht genug an Lager (' + best + ' Stk)', 'err'); return; }
+  const it = lagerItem(p.aid, p.g, p.l); it.bestand = Math.max(0, it.bestand - n);
+  S.ausgaben.push({ datum: today(), mid: A.ma, name: A.name, aid: p.aid, g: p.g, l: p.l || '', menge: n, quelle: 'lager', nr: p.bestelltNr || '', bemerkung: [p.anf, p.vermerk].filter(Boolean).join(' · ') });
+  p.abgegeben = (p.abgegeben || 0) + n; p.abgegebenAm = today(); if (p.reserviert && p.abgegeben >= p.menge) p.reserviert = false;
+  const anfO = ANF(p.anf); if (anfO) anfErledigtSetzen(anfO);
+  const ar = ARTIKEL(p.aid) || {};
+  commit('Abgabe Offene Bestellungen MA', `${A.name || ''} (${p.anf}): ${ar.name || p.aid} ${groessenText(p.g, p.l)} × ${n}`); closeModal(); render(); toast(n + ' Stk abgegeben');
+}
+function openAnfBestellen() {
+  const ps = S.anfPos.filter(p => anfPosStatus(p) === 'zu bestellen' && anfOffen(ANF(p.anf) || {}) && bereichOk((ANF(p.anf) || {}).bereich) === UI.bereich);
+  if (!ps.length) { toast('Alle offenen Positionen sind an Lager oder bereits bestellt.'); return; }
+  const rows = ps.map((p, i) => { const A = ANF(p.anf) || {}; const ar = ARTIKEL(p.aid) || {}; return `<tr data-i="${i}"><td style="text-align:center"><input type="checkbox" class="ab-i" data-i="${i}" checked></td><td class="bold">${esc(A.name || '')}<div class="small muted">${esc(p.anf)}</div></td><td>${esc(ar.name || p.aid)}</td><td><span class="chip">${esc(groessenText(p.g, p.l))}</span></td><td class="num"><input type="number" class="ab-n" data-i="${i}" min="1" value="${p.menge}" style="width:70px;text-align:right"></td></tr>`; }).join('');
+  openModal({ title: 'Fehlende Artikel für Mitarbeiter bestellen', size: 'lg', body: `<div class="info mb1">Die gewählten Positionen werden als <b>eine Bestellung</b> beim Lieferanten erfasst (Sammelbestellung). Nach «Als bestellt markieren» und «Lieferung erfassen» erscheinen sie unter „Offene Bestellungen MA“ als abholbereit.</div><div style="max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th></th><th>Mitarbeiter</th><th>Artikel</th><th>Grösse</th><th class="num">Menge</th></tr></thead><tbody>${rows}</tbody></table></div>`, footer: `<button class="btn" data-act="modal-close">Abbrechen</button><button class="btn primary" data-act="anf-best-save">${ic('cart')} Bestellung erstellen</button>` });
+  modalEl._abp = ps;
+}
+function saveAnfBestellen() {
+  const ps = modalEl._abp; const ids = [];
+  $$('tr[data-i]', modalEl).forEach(tr => { const i = +tr.dataset.i; if ($(`.ab-i[data-i="${i}"]`, modalEl).checked) { const p = ps[i]; const n = Math.max(1, parseInt($(`.ab-n[data-i="${i}"]`, modalEl).value || '0', 10) || p.menge); if (n !== p.menge) p.menge = n; ids.push(p.id); } });
+  if (!ids.length) { toast('Keine Positionen gewählt.', 'err'); return; }
+  const nr = anfBestellen(ids); closeModal(); render();
+  if (!nr) { toast('Keine Positionen übernommen', 'err'); return; }
+  showBestResult(nr);
+}
+
 /* ---------- Bestellungen ---------- */
 function viewBestellungen() {
   let list = S.bestellungen.filter(b => bereichOk(b.bereich) === UI.bereich).sort((a, b) => b.nr.localeCompare(a.nr));
@@ -783,7 +954,7 @@ function openBest(nr) {
   const b = S.bestellungen.find(x => x.nr === nr); if (!b) return;
   const ps = S.positionen.filter(p => p.nr === nr);
   const open = ps.reduce((s, p) => s + p.bestellt - p.geliefert, 0);
-  const rows = ps.map(p => { const a = ARTIKEL(p.aid) || {}; const lagerP = p.mid === LAGER_MID; return `<tr><td class="bold">${lagerP ? '<span class="badge petrol">Lagerbestand</span>' : esc(p.name)}<div class="small muted">${lagerP ? '' : p.mid}</div></td><td>${esc(a.name || p.aid)}<div class="small muted">${esc(a.code || '')}</div></td><td><span class="chip">${esc(groessenText(p.g, p.l))}</span></td><td class="num">${p.menge}</td><td class="num">${p.ausLager}</td><td class="num">${p.bestellt}</td><td class="num">${p.geliefert}</td><td class="small">${p.vermerk ? esc(p.vermerk) : ''}</td></tr>`; }).join('');
+  const rows = ps.map(p => { const a = ARTIKEL(p.aid) || {}; const lagerP = p.mid === LAGER_MID; return `<tr><td class="bold">${lagerP ? '<span class="badge petrol">Lagerbestand</span>' : esc(p.name)}<div class="small muted">${lagerP ? '' : p.mid}</div></td><td>${esc(a.name || p.aid)}<div class="small muted">${esc(a.code || '')}</div></td><td><span class="chip">${esc(groessenText(p.g, p.l))}</span></td><td class="num">${p.menge}</td><td class="num">${p.ausLager}</td><td class="num">${p.bestellt}</td><td class="num">${p.geliefert}</td><td class="small">${p.anf && ANF(p.anf) ? `<a data-act="anf-goto" data-id="${p.anf}" style="cursor:pointer;color:var(--petrol)" title="Offene Bestellungen MA öffnen">${ic('clip', 'width="12"')} ${esc(p.anf)}</a> ` : ''}${p.vermerk ? esc(p.vermerk) : ''}</td></tr>`; }).join('');
   const canStorno = b.status === 'offen' && ps.every(p => p.ausLager === 0);
   const footer = `${canStorno ? `<button class="btn danger" data-act="best-storno" data-id="${nr}">Stornieren</button><div class="spacer"></div>` : '<div class="spacer"></div>'}
 ${ps.some(p => p.ausLager > 0) ? `<button class="btn" data-act="pdf-aus" data-id="${nr}" title="Ausgabeliste für die Mitarbeiter (PDF)">${ic('user-check')} Ausgabeliste</button><button class="btn" data-act="eml-aus" data-id="${nr}">${ic('mail')} Mail Ausgabe</button>` : ''}${ps.some(p => p.bestellt > 0) ? `<button class="btn" data-act="pdf-best" data-id="${nr}" title="Bestellung an den Lieferanten (PDF)">${ic('box')} Bestellung</button><button class="btn" data-act="eml-best" data-id="${nr}">${ic('mail')} Mail Lieferant</button>` : ''}${b.status === 'offen' ? `<button class="btn" data-act="best-set" data-id="${nr}" data-s="bestellt">Als bestellt markieren</button>` : ''}${open > 0 && ['bestellt', 'teilweise geliefert'].includes(b.status) ? `<button class="btn primary" data-act="best-deliver" data-id="${nr}">${ic('truck')} Lieferung erfassen</button>` : ''}`;
@@ -795,7 +966,7 @@ function openDeliver(nr) {
   const ps = S.positionen.filter(p => p.nr === nr && p.bestellt - p.geliefert > 0);
   if (!ps.length) { toast('Keine offenen Positionen.'); return; }
   const rows = ps.map((p, i) => { const a = ARTIKEL(p.aid) || {}; const offen = p.bestellt - p.geliefert; return `<tr data-i="${i}"><td class="bold">${p.mid === LAGER_MID ? 'Lagerbestand' : esc(p.name)}</td><td>${esc(a.name || p.aid)}</td><td><span class="chip">${esc(groessenText(p.g, p.l))}</span></td><td class="num">${offen}</td><td class="num"><input type="number" class="dl-n" data-i="${i}" min="0" max="${offen}" value="${offen}" style="width:70px;text-align:right"></td><td style="text-align:center">${p.mid === LAGER_MID ? '<span class="small muted">ins Lager</span>' : `<input type="checkbox" class="dl-i" data-i="${i}" checked>`}</td></tr>`; }).join('');
-  openModal({ title: 'Lieferung erfassen – ' + nr, size: 'lg', body: `<div class="info mb1">Erfasste Mengen kommen in den Lagerbestand. Mit „Direkt ausgeben“ werden sie sofort als Ausgabe an den Mitarbeiter verbucht (Bestand 0).</div>
+  openModal({ title: 'Lieferung erfassen – ' + nr, size: 'lg', body: `<div class="info mb1">Erfasste Mengen kommen in den Lagerbestand. Mit „Direkt ausgeben“ werden sie sofort als Ausgabe an den Mitarbeiter verbucht (Bestand 0). Positionen aus „Offene Bestellungen MA“ werden dort automatisch als abgegeben eingetragen.</div>
    <table class="tbl"><thead><tr><th>Mitarbeiter</th><th>Artikel</th><th>Grösse</th><th class="num">Bestellt offen</th><th class="num">Geliefert</th><th>Direkt ausgeben</th></tr></thead><tbody>${rows}</tbody></table>`,
     footer: `<button class="btn" data-act="modal-close">Abbrechen</button><button class="btn primary" data-act="best-deliver-save" data-id="${nr}">${ic('check')} Lieferung verbuchen</button>` });
   modalEl._ps = ps;
@@ -804,7 +975,7 @@ function saveDeliver(nr) {
   const ps = modalEl._ps; const b = S.bestellungen.find(x => x.nr === nr); let any = false;
   $$('.dl-n', modalEl).forEach(inp => { const i = +inp.dataset.i; const p = ps[i]; const offen = p.bestellt - p.geliefert; const n = Math.max(0, Math.min(offen, parseInt(inp.value || '0', 10))); const direkt = p.mid !== LAGER_MID && $(`.dl-i[data-i="${i}"]`, modalEl).checked;
     if (!n) return; any = true; p.geliefert += n;
-    if (direkt) { S.ausgaben.push({ datum: today(), mid: p.mid, name: p.name, aid: p.aid, g: p.g, l: p.l || '', menge: n, quelle: 'bestellung', nr, bemerkung: 'Lieferung ' + nr }); p.ausgabeAm = p.ausgabeAm || today(); }
+    if (direkt) { S.ausgaben.push({ datum: today(), mid: p.mid, name: p.name, aid: p.aid, g: p.g, l: p.l || '', menge: n, quelle: 'bestellung', nr, bemerkung: 'Lieferung ' + nr }); p.ausgabeAm = p.ausgabeAm || today(); if (p.anf) { const ap = S.anfPos.find(x => x.id === p.anf); if (ap) { ap.abgegeben = (ap.abgegeben || 0) + n; ap.abgegebenAm = today(); const AO = ANF(ap.anf); if (AO) anfErledigtSetzen(AO); } } }
     else lagerSet(p.aid, p.g, p.l, lagerBestand(p.aid, p.g, p.l) + n);
   });
   if (!any) { toast('Keine Mengen erfasst.', 'err'); return; }
@@ -849,7 +1020,7 @@ function viewDaten() {
    <div class="row">${ordnerPickerOk() ? `<button class="btn primary" data-act="db-folder">${ic('folder')} ${dirHandle ? 'Anderen Ordner wählen …' : 'Ordner mit dem Tool auswählen …'}</button>` : `<button class="btn primary" data-act="db-open">${ic('open')} Datenbank öffnen (.xlsx)</button>`}<button class="btn" data-act="db-reload">Neu einlesen</button><button class="btn" data-act="db-save">${ic('save')} Speichern <span class="kbd">Strg+S</span></button></div>
    <div class="row mt1"><button class="btn" data-act="db-saveas">Sicherungskopie im Ordner speichern</button><button class="btn" data-act="db-download">${ic('download')} Excel herunterladen</button><button class="btn" data-act="db-new">Neue leere Datenbank</button></div>
    <div class="divider"></div><div class="row mb1"><div><b>Bereiche</b><div class="small muted">${BEREICHE.map(b => `${esc(b.name)}: ${S.mitarbeiter.filter(m => m.status === 'aktiv' && bereichOk(m.bereich) === b.id).length} aktive MA`).join(' · ')}</div></div><div class="spacer"></div><button class="btn" data-act="ber-open">Zuordnung Funktionen</button></div>
-   <p class="small muted mt0">Die Excel-Datei enthält die Blätter: Mitarbeiter (Übersicht), Grössen (Detaildaten), Lager, Ausgaben, Bestellungen, Bestellpositionen, Bereiche (Zuordnung Funktion → Bereich), Grössenhistorie, Protokoll, Artikel (inkl. Mindestbestände) und Statistik. Im Tool selbst sind weder Mitarbeiter- noch Artikeldaten gespeichert.</p></div></div>
+   <p class="small muted mt0">Die Excel-Datei enthält die Blätter: Mitarbeiter (Übersicht), Grössen (Detaildaten), Lager, Ausgaben, Bestellungen, Bestellpositionen, Offene Bestellungen MA, Bereiche (Zuordnung Funktion → Bereich), Grössenhistorie, Protokoll, Artikel (inkl. Mindestbestände) und Statistik. Im Tool selbst sind weder Mitarbeiter- noch Artikeldaten gespeichert.</p></div></div>
   <div class="card"><div class="card-h"><h2>${ic('mail', 'width="17"')} E-Mail-Entwurf</h2></div><div class="card-b add-form">
    <p class="mt0 small muted">Bestellungen und Ausgabelisten werden als .eml-Datei mit PDF-Anhang geöffnet (in Outlook als Mail-Entwurf). Kein direkter Mailversand.</p>
    <div class="field"><label>Empfänger E-Mail</label><input type="email" id="oEmp" value="${esc(o.empfaenger || '')}" placeholder="z. B. bestellung@lieferant.ch"></div>
@@ -960,6 +1131,7 @@ function viewHilfe() {
   <h3>Bestellung</h3><p>Oben wählen Sie, für wen Sie bestellen: <b>Mitarbeiter</b> oder <b>Lager</b>. Bei Mitarbeitern erscheint die Grösse automatisch aus dem Profil; ist keine Grösse hinterlegt, zeigt das Feld „Grösse wählen“. Das Tool zeigt live, wie viele Stück aus dem Lager kommen und wie viele bestellt werden müssen. Bei einer Lagerbestellung wird nichts aus dem Lager entnommen – die Ware kommt nach der Lieferung ins Lager. Beim Abschliessen wird der Lagerbestand reduziert, die Ausgabe beim Mitarbeiter eingetragen und eine Bestellnummer (AK-Jahr-Nummer) vergeben.</p>
   <h3>PDF und E-Mail</h3><ul><li><b>Bestellung (PDF)</b>: Liste der zu bestellenden Artikel für den Lieferanten.</li><li><b>Ausgabeliste (PDF)</b>: pro Mitarbeiter mit Unterschriftsfeld.</li><li><b>Mail</b>: öffnet eine .eml-Datei mit PDF-Anhang im Standard-Mailprogramm (Outlook). Die Mail wird nicht automatisch versendet.</li></ul>
   <h3>Lieferungen</h3><p>Wenn die Ware eintrifft: Bestellung öffnen → „Lieferung erfassen“. Mengen werden ins Lager gebucht – oder mit „Direkt ausgeben“ sofort beim Mitarbeiter eingetragen. Teillieferungen sind möglich.</p>
+  <h3>Offene Bestellungen MA</h3><p>Hier erfassen Sie, was die Mitarbeiter brauchen. Mit „Neue Bestellung MA“ wählen Sie Mitarbeiter, Artikel und Grösse. Das Tool prüft, ob die Stück an Lager sind: Was an Lager ist, wird <b>reserviert</b> (die Stück bleiben im Lager, sind aber für andere Bestellungen gesperrt) und ist <b>abholbereit</b>. Der Rest erscheint als <b>zu bestellen</b>: Mit „Bestellen“ an der Position oder „Fehlende bestellen“ (Sammelbestellung) erstellt das Tool eine Bestellung für den Lieferanten mit PDF und Mail-Entwurf – wie gewohnt markieren Sie sie „Als bestellt“ und erfassen die Lieferung. Jede Position bleibt offen, bis Sie sie mit „Abgeben“ abgeben: Dabei wird der Lagerbestand reduziert und die Ausgabe beim Mitarbeiter eingetragen. Eine Anforderung gilt als erledigt, wenn alle Positionen abgegeben (oder entfernt) sind. Gibt man bei einer Lieferung „Direkt ausgeben“ an, wird die Position hier automatisch als abgegeben eingetragen.</p>
   <h3>Statistik</h3><p>Unter „Statistik“ sehen Sie die meist benutzten Artikel, die Top 10 bestellten Artikel, Durchschnittsgrössen und Grössenverteilungen der 10 beliebtesten Artikel, Monats-, Quartals- und Jahresvergleiche sowie Kategorien, Lagerquote und Lagerbestände ohne aktuellen Mitarbeiter-Bedarf. Alle Werte werden laufend aus Ihrer Excel-Datei berechnet und beim Speichern zusätzlich als Blatt „Statistik“ in die Excel geschrieben. Im Tool selbst sind keinerlei Personen- oder Artikeldaten gespeichert.</p>
   <h3>Updates</h3><p>Das Tool wird über GitHub verteilt. Unter „Daten & Excel → Programm-Update“ oder über „Update prüfen“ in der Seitenleiste sucht das Tool nach einer neuen Version (Internet erforderlich). Ist eine neue Version verfügbar, zeigt es die Änderungen an und installiert sie auf Knopfdruck. Die neue Version wird im Browser dauerhaft abgelegt und bleibt auch nach dem Schliessen und erneuten Starten aktiv – Ihre Daten (Excel-Datei und Browser-Speicher) bleiben dabei erhalten. Standardmässig sucht das Tool beim Start einmal pro Tag im Hintergrund nach Updates; das lässt sich abschalten.</p><p>Die Programmdatei auf dem PC (z. B. die Datei, auf die Ihre Desktop-Verknüpfung zeigt) wird durch ein Update nicht automatisch verändert. Unter „Daten & Excel → Programm-Update“ zeigt das Tool die Version der Programmdatei an. Ist sie älter als die laufende Version, können Sie sie mit „Programmdatei auf dem PC aktualisieren“ einmalig ersetzen – ab dann genügen alle weiteren Updates ohne Datei.</p>
   <h3>Sicherheit</h3><p>Erstellen Sie regelmässig eine Sicherung mit „Excel herunterladen“. Beim Import einer Datenbank werden alle Blätter validiert; ungültige Dateien werden abgelehnt.</p>
@@ -1087,6 +1259,18 @@ document.addEventListener('click', async e => {
     case 'cart-clear': if (await confirmDialog('Warenkorb leeren', 'Alle Positionen entfernen?', 'Leeren', true)) { UI.cart = []; render(); } return;
     case 'cart-finish': cartFinish(); return;
     case 'best-open': closeModal(); openBest(id); return;
+    case 'anf-new': openAnfForm(''); return;
+    case 'anf-add-pos': openAnfForm(id); return;
+    case 'anf-save': saveAnf(id); return;
+    case 'anf-give': openAnfAbgabe(id); return;
+    case 'anf-give-save': saveAnfAbgabe(id); return;
+    case 'anf-pos-del': anfPosStorno(id); return;
+    case 'anf-storno': anfAnfStorno(id); return;
+    case 'anf-pos-best': { const nr = anfBestellen([id]); if (!nr) { toast('Diese Position kann nicht bestellt werden (bereits bestellt oder abgegeben)', 'warn'); return; } render(); showBestResult(nr); return; }
+    case 'anf-best-open': openAnfBestellen(); return;
+    case 'anf-best-save': saveAnfBestellen(); return;
+    case 'anf-filter': { const b = e.target.closest('button[data-v]'); if (b) { UI.anfFilter = b.dataset.v; render(); } return; }
+    case 'anf-goto': { closeModal(); const A = ANF(id); if (A && !anfOffen(A)) UI.anfFilter = 'alle'; go('anforderungen'); setTimeout(() => { const el = document.querySelector('[data-anf="' + id + '"]'); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80); return; }
     case 'best-q': { const b = e.target.closest('button[data-s]'); if (b) { UI.bestQ = b.dataset.s; render(); } return; }
     case 'best-wer': { const b = e.target.closest('button[data-v]'); if (b) { UI.wer = b.dataset.v; UI.addArt = ''; UI.addG = ''; render(); } return; }
     case 'pdf-best': { const b = S.bestellungen.find(x => x.nr === id); pdfBestellung(b).save('Bestellung_' + b.nr + '.pdf'); return; }
@@ -1125,6 +1309,7 @@ document.addEventListener('input', e => {
   if (t.id === 'maQ') { UI.maQ = t.value; const list = maRows(); const tb = $('#content .tbl tbody'); render(); const q = $('#maQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } return; }
   if (t.id === 'lagQ') { UI.lagQ = t.value; render(); const q = $('#lagQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); return; }
   if (t.id === 'artQ') { UI.artQ = t.value; render(); const q = $('#artQ'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); return; }
+  if (t.id === 'anfQ') { UI.anfQ = t.value; render(); const q = $('#anfQ'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } return; }
   if (t.id === 'cartNotiz') UI.cartNotiz = t.value;
   if (t.id === 'addMenge') UI.addMenge = parseInt(t.value || '1', 10) || 1;
   if (t.id === 'addVermerk') UI.addVermerk = t.value;

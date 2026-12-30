@@ -1,6 +1,6 @@
 /* Arbeitskleider-Tool Zoo Basel – Kern: Datenmodell, Excel-Datenbank, PDF, EML */
 'use strict';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const LS_KEY = 'zb_akl_state_v1';
 const APP_NAME = 'Arbeitskleider Zoo Basel';
 /* Bereiche: Werkzeuge und Lager gemeinsam, Mitarbeiter und Bestellungen getrennt */
@@ -22,7 +22,7 @@ function bereichAusFunktion(st, fn) { /* Funktion -> Bereich gemäss Zuordnung; 
   const r = bereichRegeln(st || S).find(r => r.funktion.toLowerCase() === f);
   return r ? bereichOk(r.bereich) : 'tp';
 }
-const APP_VERSION = '1.0.19', APP_DATUM = '2026-12-25';
+const APP_VERSION = '1.0.20', APP_DATUM = '2026-12-30';
 
 /* ---------- Hilfsfunktionen ---------- */
 const $ = (s, el = document) => el.querySelector(s);
@@ -136,6 +136,49 @@ function createLagerBestellung(rows, notiz, bid) {
   return nr;
 }
 
+/* ---------- Offene Bestellungen MA (Anforderungen der Mitarbeiter) ---------- */
+function ANF(id) { return S.anforderungen.find(a => a.id === id); }
+function anfPosVon(a) { return S.anfPos.filter(p => p.anf === a.id); }
+function nextAnfNr() { const n = (S.zaehler.anforderung || 0) + 1; S.zaehler.anforderung = n; return 'AN-' + pad(n, 4); }
+/* Für offene Anforderungen reservierte Stück einer Variante (ausser = Anforderungs-Position, die nicht mitzählen soll) */
+function reserviertMenge(aid, g, l, ausser) {
+  const k = lagerKey(aid, g, l); let n = 0;
+  const offen = new Set(S.anforderungen.filter(a => !a.erledigtAm).map(a => a.id));
+  S.anfPos.forEach(p => { if (p.id === ausser || !offen.has(p.anf) || !p.reserviert || p.storniert) return; if (lagerKey(p.aid, p.g, p.l) === k) n += Math.max(0, (p.menge || 0) - (p.abgegeben || 0)); });
+  return n;
+}
+/* Gelieferte Stück einer Anforderungs-Position über die verknüpfte Bestellung */
+function anfPosGeliefert(p) {
+  if (!p.bestelltNr) return 0;
+  return S.positionen.filter(x => x.nr === p.bestelltNr && x.anf === p.id).reduce((s, x) => s + (x.geliefert || 0), 0);
+}
+/* Status einer Anforderungs-Position: abgegeben | storniert | abholbereit | teilweise geliefert | bestellt | zu bestellen */
+function anfPosStatus(p) {
+  const menge = Math.max(1, p.menge || 1);
+  if (p.storniert) return 'storniert';
+  if ((p.abgegeben || 0) >= menge) return 'abgegeben';
+  if (p.reserviert) return 'abholbereit';
+  if (p.bestelltNr) { const b = bestStatus(p.bestelltNr); if (b !== 'storniert') { const g = anfPosGeliefert(p); if (g >= menge) return 'abholbereit'; if (g > 0) return 'teilweise geliefert'; return 'bestellt'; } }
+  return 'zu bestellen';
+}
+function anfOffen(a) { return !a.erledigtAm && !a.storniert; }
+function anfErledigtSetzen(a) { if (anfPosVon(a).every(p => p.storniert || anfPosStatus(p) === 'abgegeben')) a.erledigtAm = a.erledigtAm || today(); else if (a.erledigtAm && anfPosVon(a).some(p => anfPosStatus(p) !== 'abgegeben' && !p.storniert)) a.erledigtAm = ''; }
+function anfStatus(a) { if (a.storniert) return 'storniert'; return a.erledigtAm ? 'erledigt' : 'offen'; }
+const ANF_STATUS = { 'zu bestellen': 'bad', bestellt: 'petrol', 'teilweise geliefert': 'warn', abholbereit: 'ok', abgegeben: 'grey', storniert: 'grey', offen: 'warn', erledigt: 'ok' };
+function anfStatusText(p) { const st = anfPosStatus(p); if (st === 'abholbereit') return p.reserviert ? 'abholbereit · reserviert' : 'abholbereit · geliefert'; return st; }
+/* Sammelbestellung für Anforderungs-Positionen (alle mit gleichem Bereich) */
+function anfBestellen(posIds) {
+  const ps = posIds.map(id => S.anfPos.find(x => x.id === id)).filter(p => p && !p.storniert && anfOffen(ANF(p.anf) || {}) && (!p.bestelltNr || bestStatus(p.bestelltNr) === 'storniert') && anfPosStatus(p) !== 'abgegeben');
+  if (!ps.length) return '';
+  const nr = nextBestellNr(); const datum = today();
+  const b0 = (ANF(ps[0].anf) || {}).bereich || 'tp';
+  ps.forEach(p => { const a = ANF(p.anf) || {}; p.bestelltNr = nr; p.reserviert = false;
+    S.positionen.push({ nr, datum, bereich: bereichOk(a.bereich), mid: a.ma, name: a.name, aid: p.aid, g: p.g, l: p.l || '', menge: p.menge, ausLager: 0, bestellt: p.menge, geliefert: 0, ausgabeAm: '', vermerk: [a.id, p.vermerk].filter(Boolean).join(' · '), anf: p.id }); });
+  S.bestellungen.push({ nr, datum, bereich: b0, status: 'offen', notiz: 'Offene Bestellungen MA', geliefertAm: '' });
+  commit('Bestellung für MA erstellt', nr + ': ' + ps.length + ' Positionen, ' + ps.reduce((s, p) => s + p.menge, 0) + ' Stk (aus Offene Bestellungen MA)');
+  return nr;
+}
+
 /* Protokoll / Historie */
 function log(aktion, detail) { S.protokoll.unshift({ zeit: nowIso(), aktion, detail }); if (S.protokoll.length > 3000) S.protokoll.length = 3000; }
 function addHistorie(m, aid, alt, neu) { if ((alt || '') === (neu || '')) return; S.groessenhistorie.unshift({ datum: today(), mid: m.id, name: maName(m), aid, art: (ARTIKEL(aid) || {}).name || '', alt: alt || '', neu: neu || '' }); }
@@ -152,13 +195,13 @@ let dirHandle = null; // Ordner, in dem das Tool liegt (Tool und Excel immer im 
 let dbName = 'Arbeitskleider-Datenbank.xlsx'; // fester Dateiname im Tool-Ordner
 let ordnerWartet = false; // Ordner bekannt, Zugriff muss noch bestätigt werden
 
-function emptyState() { return { meta: { version: DB_VERSION, created: nowIso(), geloescht: [], org: { firma: 'Zoo Basel', empfaenger: '', betreff: 'Bestellung Arbeitskleidung {bereich} Nr. {nr}', mailtext: 'Guten Tag\n\nIm Anhang erhalten Sie unsere Bestellung Arbeitskleidung Nr. {nr} vom {datum}.\n\nFreundliche Grüsse\nZoo Basel – Arbeitskleider' } }, artikel: [], mitarbeiter: [], lager: [], ausgaben: [], bestellungen: [], positionen: [], groessenhistorie: [], protokoll: [], zaehler: { mitarbeiter: 0, bestellung: 0 } }; }
+function emptyState() { return { meta: { version: DB_VERSION, created: nowIso(), geloescht: [], org: { firma: 'Zoo Basel', empfaenger: '', betreff: 'Bestellung Arbeitskleidung {bereich} Nr. {nr}', mailtext: 'Guten Tag\n\nIm Anhang erhalten Sie unsere Bestellung Arbeitskleidung Nr. {nr} vom {datum}.\n\nFreundliche Grüsse\nZoo Basel – Arbeitskleider' } }, artikel: [], mitarbeiter: [], lager: [], ausgaben: [], bestellungen: [], positionen: [], anforderungen: [], anfPos: [], groessenhistorie: [], protokoll: [], zaehler: { mitarbeiter: 0, bestellung: 0, anforderung: 0 } }; }
 function migrate(s) {
   const e = emptyState();
   s = Object.assign(e, s || {});
   s.meta = Object.assign(e.meta, s.meta || {}); s.meta.org = Object.assign(e.meta.org, (s.meta || {}).org || {}); s.meta.geloescht = s.meta.geloescht || [];
   s.zaehler = Object.assign(e.zaehler, s.zaehler || {});
-  ['artikel', 'mitarbeiter', 'lager', 'ausgaben', 'bestellungen', 'positionen', 'groessenhistorie', 'protokoll'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
+  ['artikel', 'mitarbeiter', 'lager', 'ausgaben', 'bestellungen', 'positionen', 'anforderungen', 'anfPos', 'groessenhistorie', 'protokoll'].forEach(k => { if (!Array.isArray(s[k])) s[k] = []; });
   s.artikel.forEach(ensureMindest);
   normalisiereLaengen(s);
   /* Bereiche: fehlende Zuordnung ergänzen (ältere Daten -> Tierpflege) */
@@ -168,6 +211,7 @@ function migrate(s) {
   s.positionen.forEach(p => { if (!BEREICH_IDS.includes(p.bereich)) p.bereich = bB[p.nr] || 'tp'; });
   const mA = Object.fromEntries(s.mitarbeiter.map(m => [m.id, m.bereich]));
   s.ausgaben.forEach(a => { if (!BEREICH_IDS.includes(a.bereich)) a.bereich = mA[a.mid] || 'tp'; });
+  s.anforderungen.forEach(a => { if (!BEREICH_IDS.includes(a.bereich)) a.bereich = mA[a.ma] || 'tp'; if (!Array.isArray(a.pos)) a.pos = []; });
   if (!Array.isArray(s.meta.bereichRegeln) || !s.meta.bereichRegeln.length) s.meta.bereichRegeln = DEFAULT_BEREICH_REGELN.map(r => ({ ...r }));
   return s;
 }
@@ -446,6 +490,7 @@ async function exportWorkbook(state) {
     ['Lagerbestand gesamt (Stk)', s.lager.reduce((a, l) => a + (l.bestand || 0), 0)],
     ['Grössen unter Mindestbestand', (function () { const out = []; s.artikel.filter(a => a.aktiv !== false).forEach(a => mindestEintraege(a).forEach(x => { const b = s.lager.filter(l => l.aid === a.id && l.g === x.g && (l.l || '') === x.l).reduce((t, l) => t + (l.bestand || 0), 0); if (b < x.n) out.push(1); })); return out.length; })()],
     ['Bestellungen', s.bestellungen.length],
+    ['Offene Bestellungen MA (offen / total)', s.anforderungen.filter(a => !a.erledigtAm && !a.storniert).length + ' / ' + s.anforderungen.length],
     ['Ausgaben', s.ausgaben.reduce((a, x) => a + x.menge, 0) + ' Stk in ' + s.ausgaben.length + ' Buchungen']
   ];
   info.forEach((r, i) => { ov.getCell(4 + i, 1).value = r[0]; ov.getCell(4 + i, 1).font = { bold: true }; ov.getCell(4 + i, 2).value = r[1]; });
@@ -454,7 +499,7 @@ async function exportWorkbook(state) {
   let yy = yy0 + 1;
   ov.getCell(yy++, 1).value = 'Blätter dieser Datenbank'; ov.getCell(yy - 1, 1).font = { bold: true, size: 13, color: { argb: 'FF005C59' } };
   [['Bereiche', 'Zuordnung Funktion → Bereich (Tierpflege & Handwerk oder Verwaltung & Shop). Neue Funktionen hier eintragen; nicht aufgeführte Funktionen gehören zu Tierpflege & Handwerk.'], ['Mitarbeiter', 'Übersicht aller Mitarbeiter mit Bereich und Grössen pro Artikel (zum Lesen und Drucken).'], ['Grössen', 'Detaildaten: eine Zeile pro Mitarbeiter und Artikel (wird beim Laden verwendet).'], ['Lager', 'Lagerbestand je Artikel, Grösse und Länge inkl. Bedarf und fehlenden Stück zum Mindestbestand. Mindestbestände stehen im Blatt Artikel.'],
-    ['Ausgaben', 'Chronologisches Protokoll aller Ausgaben an Mitarbeiter.'], ['Bestellungen', 'Bestellungen mit Status und Summen.'], ['Bestellpositionen', 'Alle Positionen der Bestellungen inkl. Mengen aus Lager / Bestellung.'],
+    ['Ausgaben', 'Chronologisches Protokoll aller Ausgaben an Mitarbeiter.'], ['Bestellungen', 'Bestellungen mit Status und Summen.'], ['Bestellpositionen', 'Alle Positionen der Bestellungen inkl. Mengen aus Lager / Bestellung.'], ['Offene Bestellungen MA', 'Wünsche der Mitarbeiter: eine Zeile pro Artikel. Status wird beim Laden berechnet. Reservierte Stück bleiben im Lagerbestand, sind aber für den Mitarbeiter vorgemerkt. Abgegebene Stück stehen in den Ausgaben.'],
     ['Grössenhistorie', 'Protokoll der Grössenänderungen.'], ['Protokoll', 'Änderungsprotokoll des Tools.'], ['Statistik', 'Auswertung: meist benutzte Artikel, Top 10 bestellt, Durchschnittsgrössen, Jahres- und Monatsvergleich. Wird beim Speichern neu berechnet.']].forEach(r => { ov.getCell(yy, 1).value = r[0]; ov.getCell(yy, 1).font = { bold: true }; ov.getCell(yy, 2).value = r[1]; yy++; });
 
   /* Artikel */
@@ -502,6 +547,13 @@ const lws = sheetFromRows(wb, 'Lager', ['Artikel-ID', 'Artikel', 'Artikelcode', 
   const pos = s.positionen.slice().sort((a, b) => a.nr.localeCompare(b.nr)).map(p => [p.nr, p.datum || (s.bestellungen.find(b => b.nr === p.nr) || {}).datum || '', bereichName(p.bereich || (s.bestellungen.find(b => b.nr === p.nr) || {}).bereich), p.mid, p.name, p.aid, (ARTIKEL(p.aid) || {}).name || p.aid, (ARTIKEL(p.aid) || {}).code || '', p.g, p.l || '', p.menge, p.ausLager, p.bestellt, p.geliefert, p.ausgabeAm || '', p.vermerk || '']);
   sheetFromRows(wb, 'Bestellpositionen', ['Bestellnr', 'Datum', 'Bereich', 'Mitarbeiter-ID', 'Mitarbeiter', 'Artikel-ID', 'Artikel', 'Artikelcode', 'Grösse', 'Länge', 'Menge', 'Aus Lager', 'Zu bestellen', 'Geliefert', 'Ausgabe am', 'Vermerk'], pos, [15, 11, 13, 30, 10, 36, 16, 14, 12, 8, 10, 12, 10, 12, 26]);
 
+  /* Offene Bestellungen MA */
+  const anfRows = [];
+  s.anforderungen.slice().sort((a, b) => a.id.localeCompare(b.id)).forEach(a => { s.anfPos.filter(p => p.anf === a.id).forEach(p => { const ar = ARTIKEL(p.aid) || {}; anfRows.push([a.id, p.id, a.datum || '', a.ma, a.name, bereichName(a.bereich), p.aid, ar.name || p.aid, ar.code || '', p.g, p.l || '', p.menge, anfStatusText(p), p.reserviert ? 'ja' : 'nein', p.bestelltNr || '', p.abgegeben || 0, p.abgegebenAm ? new Date(p.abgegebenAm) : '', p.vermerk || '', a.notiz || '', a.erledigtAm ? new Date(a.erledigtAm) : '']); }); });
+  const awn = sheetFromRows(wb, 'Offene Bestellungen MA', ['Anforderung', 'Position', 'Erstellt am', 'Mitarbeiter-ID', 'Mitarbeiter', 'Bereich', 'Artikel-ID', 'Artikel', 'Artikelcode', 'Grösse', 'Länge', 'Menge', 'Status', 'Reserviert', 'Bestellnr', 'Abgegeben', 'Abgegeben am', 'Vermerk', 'Notiz', 'Erledigt am'], anfRows, [12, 11, 30, 10, 36, 16, 14, 12, 8, 10, 12, 24, 9, 15, 11, 22, 40, 11, 11]);
+  awn.getColumn(17).numFmt = 'DD.MM.YYYY'; awn.getColumn(19).numFmt = 'DD.MM.YYYY';
+  awn.eachRow((row, n) => { if (n === 1) return; const st = String(row.getCell(12).value || ''); const cl = ANF_STATUS[st.split(' ')[0]] || (st.startsWith('abholbereit') ? 'ok' : ''); if (cl === 'bad') row.getCell(12).font = { color: { argb: 'FFC8323C' }, bold: true }; if (cl === 'ok') row.getCell(12).font = { color: { argb: 'FF1E7B4F' }, bold: true }; });
+
   /* Bereiche (Zuordnung Funktion → Bereich) */
   sheetFromRows(wb, 'Bereiche', ['Funktion', 'Bereich'], bereichRegeln(s).map(r => [r.funktion, bereichName(r.bereich)]), [30, 28]);
 
@@ -547,6 +599,28 @@ async function importWorkbook(buf) {
   (readSheet(wb, 'Ausgaben') || []).forEach(r => s.ausgaben.push({ datum: String(r['Datum'] || ''), bereich: bereichAusText(r['Bereich']) || (s.mitarbeiter.find(x => x.id === String(r['Mitarbeiter-ID'] || '')) || {}).bereich || 'tp', mid: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), aid: String(r['Artikel-ID'] || ''), g: String(r['Grösse'] || ''), l: String(r['Länge'] || ''), menge: num(r['Menge']), quelle: String(r['Quelle'] || '') === 'aus Bestellung' ? 'bestellung' : 'lager', nr: String(r['Bestellnr'] || ''), bemerkung: String(r['Bemerkung'] || '') }));
   (readSheet(wb, 'Bestellungen') || []).forEach(r => s.bestellungen.push({ nr: String(r['Bestellnr'] || ''), datum: String(r['Datum'] || ''), bereich: bereichAusText(r['Bereich']) || '', status: String(r['Status'] || 'offen'), notiz: String(r['Notiz'] || ''), geliefertAm: String(r['Geliefert am'] || '').split('T')[0] }));
   (readSheet(wb, 'Bestellpositionen') || []).forEach(r => s.positionen.push({ nr: String(r['Bestellnr'] || ''), datum: String(r['Datum'] || ''), bereich: bereichAusText(r['Bereich']) || '', mid: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), aid: String(r['Artikel-ID'] || ''), g: String(r['Grösse'] || ''), l: String(r['Länge'] || ''), menge: num(r['Menge']), ausLager: num(r['Aus Lager']), bestellt: num(r['Zu bestellen']), geliefert: num(r['Geliefert']), ausgabeAm: String(r['Ausgabe am'] || '').split('T')[0], vermerk: String(r['Vermerk'] || '') }));
+  (readSheet(wb, 'Offene Bestellungen MA') || []).forEach(r => {
+    const anr = String(r['Anforderung'] || '').trim(), aid = String(r['Artikel-ID'] || '').trim(), g = String(r['Grösse'] || ''); if (!anr || !aid || !g) return;
+    let a = s.anforderungen.find(x => x.id === anr);
+    const erl = String(r['Erledigt am'] || '').split('T')[0];
+    if (!a) { a = { id: anr, datum: String(r['Erstellt am'] || '').split('T')[0], ma: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), bereich: bereichAusText(r['Bereich']), notiz: String(r['Notiz'] || ''), erledigtAm: '', storniert: false }; s.anforderungen.push(a); }
+    if (erl && !a.erledigtAm) a.erledigtAm = erl;
+    const maxN = () => s.anfPos.filter(p => p.anf === anr).reduce((mx, p) => Math.max(mx, parseInt(String(p.id).split('-').pop(), 10) || 0), 0);
+    const pid = String(r['Position'] || '').trim() || (anr + '-' + pad(maxN() + 1));
+    s.anfPos.push({ id: pid, anf: anr, aid, g: normSize(g), l: String(r['Länge'] || ''), menge: Math.max(1, num(r['Menge']) || 1), vermerk: String(r['Vermerk'] || ''), reserviert: String(r['Reserviert'] || '').trim().toLowerCase() === 'ja', bestelltNr: String(r['Bestellnr'] || '').trim(), abgegeben: num(r['Abgegeben']), abgegebenAm: String(r['Abgegeben am'] || '').split('T')[0], storniert: String(r['Status'] || '').trim().toLowerCase() === 'storniert' });
+  });
+  /* Bestellpositionen: Anforderungs-Position über «AN-0001 · Vermerk» finden */
+  /* 1) genaues Etikett «AN-0001 · Vermerk» (bei Bestellungen ohne Vermerk: über die Bestellnummer) */
+  const anfByLabel = {}; s.anfPos.forEach(p => { if (p.vermerk) anfByLabel[p.anf + ' · ' + p.vermerk] = p.id; });
+  s.positionen.forEach(p => { const m = String(p.vermerk || '').match(/^(AN-\d{4,}) · (.+)$/); if (m && anfByLabel[m[0]]) p.anf = anfByLabel[m[0]]; });
+  /* 2) sonst in Reihenfolge zuordnen: gleiche Anforderung, über Bestellnr verknüpft oder noch nicht bestellt */
+  const zu = new Set(s.positionen.map(p => p.anf).filter(Boolean));
+  s.positionen.forEach(p => { if (p.anf) return; const m = String(p.vermerk || '').match(/^(AN-\d{4,})(?: · |$)/); if (!m) return;
+    const rest = String(p.vermerk).slice(m[0].length);
+    const kand = s.anfPos.filter(x => x.anf === m[1] && !x.storniert && !zu.has(x.id) && (x.bestelltNr === p.nr || !x.bestelltNr));
+    const mit = kand.filter(x => x.bestelltNr === p.nr); const ex = (mit.length ? mit : kand).filter(x => (x.vermerk || '') === rest); const wahl = ex.length ? ex : (mit.length ? mit : kand);
+    if (wahl.length) { p.anf = wahl[0].id; zu.add(p.anf); } });
+  s.zaehler.anforderung = s.anforderungen.reduce((a, x) => Math.max(a, parseInt(String(x.id).replace(/\D/g, ''), 10) || 0), 0);
   (readSheet(wb, 'Grössenhistorie') || []).forEach(r => s.groessenhistorie.push({ datum: String(r['Datum'] || ''), mid: String(r['Mitarbeiter-ID'] || ''), name: String(r['Mitarbeiter'] || ''), aid: String(r['Artikel-ID'] || ''), alt: String(r['Alte Grösse'] || ''), neu: String(r['Neue Grösse'] || '') }));
   (readSheet(wb, 'Protokoll') || []).forEach(r => { const z = cellVal(r['Zeitpunkt']); s.protokoll.push({ zeit: z instanceof Date ? z.toISOString() : String(z || ''), aktion: String(r['Aktion'] || ''), detail: String(r['Details'] || '') }); });
 
